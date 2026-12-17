@@ -84,6 +84,13 @@ const els = {
   footYear: $('footYear'),
 };
 
+const ICON_MOON = '<svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>';
+const ICON_SUN = '<svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>';
+const ICON_GRID = '<svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>';
+const ICON_VIEWER = '<svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="14" height="14" rx="2"/><path d="M7 7V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-2"/></svg>';
+const ICON_CHECK = '<svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>';
+const ICON_CLOSE = '<svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>';
+
 let cards = [];
 let cardIndex = 0;
 let gridMode = false;
@@ -735,7 +742,9 @@ function renderGrid() {
 }
 function syncGridBtn() {
   els.gridToggleBtn.setAttribute('aria-pressed', String(gridMode));
-  els.gridToggleBtn.textContent = gridMode ? '🃏 Viewer' : '▦ Grid';
+  els.gridToggleBtn.innerHTML = gridMode
+    ? `${ICON_VIEWER}<span>Viewer</span>`
+    : `${ICON_GRID}<span>Grid</span>`;
 }
 
 /* ---------------- Copy / Download ---------------- */
@@ -744,9 +753,9 @@ async function copyText(text, btn) {
   if (!text) return;
   try {
     await navigator.clipboard.writeText(text);
-    const original = btn.textContent;
-    btn.textContent = '✅ Copied!';
-    setTimeout(() => (btn.textContent = original), 1500);
+    const original = btn.innerHTML;
+    btn.innerHTML = `${ICON_CHECK}<span>Copied</span>`;
+    setTimeout(() => (btn.innerHTML = original), 1500);
   } catch {
     showError('Could not copy to clipboard.');
   }
@@ -840,8 +849,8 @@ function renderHistory() {
     time.textContent = item.ts;
     const del = document.createElement('button');
     del.type = 'button';
-    del.className = 'history-del';
-    del.textContent = '✕';
+    del.className = 'history-del btn-icon';
+    del.innerHTML = ICON_CLOSE;
     del.setAttribute('aria-label', 'Delete this history item');
     del.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -885,7 +894,7 @@ function applyTheme(theme) {
   if (isDark) document.documentElement.setAttribute('data-theme', 'dark');
   else document.documentElement.removeAttribute('data-theme');
   if (els.themeToggle) {
-    els.themeToggle.textContent = isDark ? '☀️' : '🌙';
+    els.themeToggle.innerHTML = isDark ? ICON_SUN : ICON_MOON;
     els.themeToggle.setAttribute('aria-label', isDark ? 'Switch to light mode' : 'Switch to dark mode');
     els.themeToggle.title = isDark ? 'Switch to light mode' : 'Switch to dark mode';
   }

@@ -24,6 +24,7 @@ STATIC_FILES = {
     "script.js",
     "manifest.json",
     "sw.js",
+    "logo.svg",
     "icon-192.png",
     "icon-512.png",
     "icon-maskable-512.png",

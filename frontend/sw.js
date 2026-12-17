@@ -1,12 +1,13 @@
 'use strict';
 
-const CACHE_NAME = 'study-buddy-v12';
+const CACHE_NAME = 'study-buddy-v13';
 const PRECACHE = [
   '/',
   '/index.html',
   '/style.css',
   '/script.js',
   '/manifest.json',
+  '/logo.svg',
   '/icon-192.png',
   '/icon-512.png',
   '/icon-maskable-512.png',

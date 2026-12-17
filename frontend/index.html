@@ -14,9 +14,10 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="Study Buddy">
     <link rel="manifest" href="manifest.json">
-    <link rel="icon" href="icon-192.png" type="image/png">
+    <link rel="icon" href="logo.svg" type="image/svg+xml">
+    <link rel="alternate icon" href="icon-192.png" type="image/png">
     <link rel="apple-touch-icon" href="icon-192.png">
-    <link rel="stylesheet" href="style.css?v=12">
+    <link rel="stylesheet" href="style.css?v=13">
 </head>
 <body>
     <a class="skip-link" href="#studio">Skip to studio</a>
@@ -24,7 +25,18 @@
     <nav class="navbar" aria-label="Primary">
         <div class="nav-inner">
             <a class="brand" href="#top" aria-label="AI Study Buddy home">
-                <span class="brand-icon" aria-hidden="true">📚</span>
+                <svg class="brand-logo" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+                    <defs>
+                        <linearGradient id="navLogoGrad" x1="6" y1="6" x2="58" y2="58" gradientUnits="userSpaceOnUse">
+                            <stop offset="0%" stop-color="#3b82f6"/>
+                            <stop offset="100%" stop-color="#14b8a6"/>
+                        </linearGradient>
+                    </defs>
+                    <rect x="4" y="4" width="56" height="56" rx="16" fill="url(#navLogoGrad)"/>
+                    <path d="M18 22.5C18 20.567 19.567 19 21.5 19H30.5C31.328 19 32 19.672 32 20.5V44.5C32 43.395 31.105 42.5 30 42.5H20.5C19.119 42.5 18 41.381 18 40V22.5Z" stroke="#ffffff" stroke-width="2.6" stroke-linejoin="round"/>
+                    <path d="M46 22.5C46 20.567 44.433 19 42.5 19H33.5C32.672 19 32 19.672 32 20.5V44.5C32 43.395 32.895 42.5 34 42.5H43.5C44.881 42.5 46 41.381 46 40V22.5Z" stroke="#ffffff" stroke-width="2.6" stroke-linejoin="round"/>
+                    <path d="M46 13L47.3 16.7L51 18L47.3 19.3L46 23L44.7 19.3L41 18L44.7 16.7L46 13Z" fill="#ffffff"/>
+                </svg>
                 <span class="brand-text">AI Study Buddy</span>
             </a>
             <div class="nav-links" id="navLinks">
@@ -33,13 +45,20 @@
                 <a href="#historySection" class="nav-link">History</a>
             </div>
             <div class="nav-right">
-                <button id="navDownloadBtn" class="nav-download" type="button" title="Download latest output or notes">⬇ <span class="nav-dl-text">Download</span></button>
-                <button id="themeToggle" class="theme-toggle" type="button" aria-label="Switch to dark mode" title="Toggle dark mode">🌙</button>
+                <button id="navDownloadBtn" class="nav-download btn-icon" type="button" title="Download latest output or notes">
+                    <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                    <span class="nav-dl-text">Download</span>
+                </button>
+                <button id="themeToggle" class="theme-toggle" type="button" aria-label="Switch to dark mode" title="Toggle dark mode">
+                    <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+                </button>
                 <span class="health" id="healthDot" title="API status: checking…">
                     <span class="health-dot" aria-hidden="true"></span>
                     <span id="healthText">checking…</span>
                 </span>
-                <button id="navToggle" class="nav-toggle" type="button" aria-expanded="false" aria-controls="navLinks" aria-label="Toggle navigation">☰</button>
+                <button id="navToggle" class="nav-toggle" type="button" aria-expanded="false" aria-controls="navLinks" aria-label="Toggle navigation">
+                    <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+                </button>
             </div>
         </div>
     </nav>
@@ -50,12 +69,24 @@
             <h1>Turn messy notes into clear summaries &amp; flashcards</h1>
             <p class="lede">Paste your notes or upload any study file below. Pick an action — AI returns bullets you can copy, download, flip through, and revisit from history.</p>
             <div class="stat-chips" aria-label="Real app limits">
-                <span class="chip">📝 <strong id="statChars">10,000</strong>&nbsp;char limit</span>
-                <span class="chip">⚡ <strong id="statRate">20</strong>&nbsp;/ min per IP</span>
-                <span class="chip">🕘 <strong id="statHistory">20</strong>&nbsp;history slots</span>
+                <span class="chip">
+                    <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+                    <strong id="statChars">10,000</strong>&nbsp;char limit
+                </span>
+                <span class="chip">
+                    <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+                    <strong id="statRate">20</strong>&nbsp;/ min per IP
+                </span>
+                <span class="chip">
+                    <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                    <strong id="statHistory">20</strong>&nbsp;history slots
+                </span>
             </div>
             <div class="hero-cta">
-                <a class="cta-primary" href="#studio">Start studying ↓</a>
+                <a class="cta-primary btn-icon" href="#studio">
+                    <span>Start studying</span>
+                    <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><polyline points="19 12 12 19 5 12"/></svg>
+                </a>
                 <a class="cta-ghost" href="#how">How it works</a>
             </div>
         </header>
@@ -88,20 +119,30 @@
                 <div class="drop-hint" id="dropHint" hidden>Drop files to load them</div>
                 <div class="file-row">
                     <input type="file" id="fileInput" multiple hidden>
-                    <button id="fileBtn" type="button" class="ghost-btn">📄 Upload files (All formats)</button>
-                    <button id="clearBtn" type="button" class="ghost-btn">🗑 Clear</button>
+                    <button id="fileBtn" type="button" class="ghost-btn btn-icon">
+                        <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                        <span>Upload files (All formats)</span>
+                    </button>
+                    <button id="clearBtn" type="button" class="ghost-btn btn-icon">
+                        <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
+                        <span>Clear</span>
+                    </button>
                     <span id="fileStatus" class="file-status" aria-live="polite"></span>
                 </div>
             </section>
 
             <div class="actions-grid" aria-label="Choose AI action">
                 <button id="summarizeBtn" class="action-card" type="button">
-                    <span class="action-icon" aria-hidden="true">✨</span>
+                    <span class="action-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/><path d="M19 16l.9 2.1L22 19l-2.1.9L19 22l-.9-2.1L16 19l2.1-.9L19 16z"/></svg>
+                    </span>
                     <span class="action-title">Summarize Text</span>
                     <span class="action-desc">Crisp bullets in simple language. Best for revision.</span>
                 </button>
                 <button id="flashcardBtn" class="action-card" type="button">
-                    <span class="action-icon" aria-hidden="true">🃏</span>
+                    <span class="action-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="14" height="14" rx="2"/><path d="M7 7V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-2"/></svg>
+                    </span>
                     <span class="action-title">Generate Flashcards</span>
                     <span class="action-desc">Q &amp; A flip cards with shuffle + progress.</span>
                 </button>
@@ -119,10 +160,22 @@
                     <h2>Summary</h2>
                     <div class="action-row">
                         <span class="muted small" id="summaryStats"></span>
-                        <button id="copyBtn" type="button" class="ghost-btn">📋 Copy</button>
-                        <button id="downloadBtn" type="button" class="ghost-btn">⬇ .md</button>
-                        <button id="downloadTxtBtn" type="button" class="ghost-btn">⬇ .txt</button>
-                        <button id="printSummaryBtn" type="button" class="ghost-btn">🖨 PDF</button>
+                        <button id="copyBtn" type="button" class="ghost-btn btn-icon">
+                            <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                            <span>Copy</span>
+                        </button>
+                        <button id="downloadBtn" type="button" class="ghost-btn btn-icon">
+                            <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                            <span>.md</span>
+                        </button>
+                        <button id="downloadTxtBtn" type="button" class="ghost-btn btn-icon">
+                            <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                            <span>.txt</span>
+                        </button>
+                        <button id="printSummaryBtn" type="button" class="ghost-btn btn-icon">
+                            <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+                            <span>PDF</span>
+                        </button>
                     </div>
                 </div>
                 <div id="outputBox" class="output-box">
@@ -134,12 +187,30 @@
                 <div class="section-head">
                     <h2>Flashcards (<span id="cardCount">0</span>)</h2>
                     <div class="action-row">
-                        <button id="shuffleBtn" type="button" class="ghost-btn">🔀 Shuffle</button>
-                        <button id="gridToggleBtn" type="button" class="ghost-btn" aria-pressed="false">▦ Grid</button>
-                        <button id="copyCardsBtn" type="button" class="ghost-btn">📋 Copy</button>
-                        <button id="downloadCardsBtn" type="button" class="ghost-btn">⬇ .md</button>
-                        <button id="downloadCardsTxtBtn" type="button" class="ghost-btn">⬇ .txt</button>
-                        <button id="downloadCsvBtn" type="button" class="ghost-btn">⬇ .csv</button>
+                        <button id="shuffleBtn" type="button" class="ghost-btn btn-icon">
+                            <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/></svg>
+                            <span>Shuffle</span>
+                        </button>
+                        <button id="gridToggleBtn" type="button" class="ghost-btn btn-icon" aria-pressed="false">
+                            <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+                            <span>Grid</span>
+                        </button>
+                        <button id="copyCardsBtn" type="button" class="ghost-btn btn-icon">
+                            <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                            <span>Copy</span>
+                        </button>
+                        <button id="downloadCardsBtn" type="button" class="ghost-btn btn-icon">
+                            <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                            <span>.md</span>
+                        </button>
+                        <button id="downloadCardsTxtBtn" type="button" class="ghost-btn btn-icon">
+                            <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                            <span>.txt</span>
+                        </button>
+                        <button id="downloadCsvBtn" type="button" class="ghost-btn btn-icon">
+                            <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                            <span>.csv</span>
+                        </button>
                     </div>
                 </div>
                 <div class="progress" id="cardProgressWrap" hidden>
@@ -153,11 +224,11 @@
                             <div class="flashcard-face back" id="cardBack"></div>
                         </div>
                     </div>
-                    <p class="flip-hint">Tap card or press Enter to flip · ← → to navigate</p>
+                    <p class="flip-hint">Tap card or press Enter to flip · Left / Right arrows to navigate</p>
                     <div class="card-controls">
-                        <button id="prevBtn" type="button" aria-label="Previous card">← Prev</button>
+                        <button id="prevBtn" type="button" aria-label="Previous card">Prev</button>
                         <span id="cardPosition" aria-live="polite">1 / 1</span>
-                        <button id="nextBtn" type="button" aria-label="Next card">Next →</button>
+                        <button id="nextBtn" type="button" aria-label="Next card">Next</button>
                     </div>
                 </div>
                 <div id="cardGrid" class="card-grid" hidden></div>
@@ -179,7 +250,10 @@
                             <button type="button" class="ghost-btn small filter-btn" data-filter="flashcards">Flashcards</button>
                         </div>
                         <input type="search" id="historySearch" placeholder="Search history…" aria-label="Search history">
-                        <button id="clearHistoryBtn" type="button" class="ghost-btn">🗑 Clear</button>
+                        <button id="clearHistoryBtn" type="button" class="ghost-btn btn-icon">
+                            <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
+                            <span>Clear</span>
+                        </button>
                     </div>
                 </div>
                 <ul id="historyList" class="history-list"></ul>
@@ -188,19 +262,41 @@
         </main>
 
         <section class="trust" aria-label="Stack and limits">
-            <div class="trust-card"><strong>🔒 Private by default</strong><span>API key stays on the server. History lives only in your browser (localStorage).</span></div>
-            <div class="trust-card"><strong>⚡ Guarded API</strong><span>Per-IP rate limit, 10k char cap, CORS allowlist, cached repeats.</span></div>
-            <div class="trust-card"><strong>🤖 Gemini powered</strong><span id="trustModel">Model loads from /api/health…</span></div>
+            <div class="trust-card">
+                <strong class="trust-title">
+                    <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                    <span>Private by default</span>
+                </strong>
+                <span>API key stays on the server. History lives only in your browser (localStorage).</span>
+            </div>
+            <div class="trust-card">
+                <strong class="trust-title">
+                    <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="9 12 11 14 15 10"/></svg>
+                    <span>Guarded API</span>
+                </strong>
+                <span>Per-IP rate limit, 10k char cap, CORS allowlist, cached repeats.</span>
+            </div>
+            <div class="trust-card">
+                <strong class="trust-title">
+                    <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><line x1="9" y1="1" x2="9" y2="4"/><line x1="15" y1="1" x2="15" y2="4"/><line x1="9" y1="20" x2="9" y2="23"/><line x1="15" y1="20" x2="15" y2="23"/><line x1="20" y1="9" x2="23" y2="9"/><line x1="20" y1="14" x2="23" y2="14"/><line x1="1" y1="9" x2="4" y2="9"/><line x1="1" y1="14" x2="4" y2="14"/></svg>
+                    <span>Gemini powered</span>
+                </strong>
+                <span id="trustModel">Model loads from /api/health…</span>
+            </div>
         </section>
     </div>
 
     <footer class="site-footer">
         <div class="footer-inner">
-            <p class="footer-credit">Made with ❤️ by <strong>Kalyan Dev</strong></p>
+            <p class="footer-credit">
+                Crafted with
+                <svg class="ui-icon heart-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>
+                by <strong>Kalyan Dev</strong>
+            </p>
             <p class="footer-meta">Powered by Google Gemini · <span id="footModel">model: …</span> · <span id="footVersion">v1</span> · <span id="footYear">2026</span></p>
         </div>
     </footer>
 
-    <script src="script.js?v=12"></script>
+    <script src="script.js?v=13"></script>
 </body>
 </html>
