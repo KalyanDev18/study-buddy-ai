@@ -23,9 +23,7 @@ const els = {
   tokenCount: $('tokenCount'),
   fileStatus: $('fileStatus'),
   fileInput: $('fileInput'),
-  folderInput: $('folderInput'),
   fileBtn: $('fileBtn'),
-  folderBtn: $('folderBtn'),
   clearBtn: $('clearBtn'),
   dropHint: $('dropHint'),
   summarizeBtn: $('summarizeBtn'),
@@ -213,7 +211,7 @@ function updateCounts() {
   if (els.tokenCount) els.tokenCount.textContent = `~${estTokens(n).toLocaleString()} tokens`;
 }
 
-/* ---------------- File & folder upload (All formats) ---------------- */
+/* ---------------- File upload (All formats) ---------------- */
 
 const BINARY_EXTS = new Set([
   '.png', '.jpg', '.jpeg', '.gif', '.webp', '.bmp', '.ico', '.svgz',
@@ -221,9 +219,8 @@ const BINARY_EXTS = new Set([
   '.zip', '.rar', '.7z', '.tar', '.gz', '.exe', '.dll', '.so', '.bin',
   '.woff', '.woff2', '.ttf', '.otf', '.eot', '.pyc', '.class', '.o', '.db', '.sqlite',
 ]);
-const OFFICE_XML_EXTS = new Set(['.docx', '.pptx', '.odt']);
-const SKIP_DIRS = new Set(['.git', 'node_modules', '.venv', 'venv', '__pycache__', 'dist', 'build']);
-const MAX_FILE_BYTES = 5 * 1024 * 1024;
+const OFFICE_XML_EXTS = new Set(['.docx', '.pptx', '.odt', '.xlsx']);
+const MAX_FILE_BYTES = 10 * 1024 * 1024;
 
 function getExt(name) {
   const lower = (name || '').toLowerCase();
@@ -248,20 +245,43 @@ function looksBinaryText(text) {
   return bad / sample.length > 0.05;
 }
 
-function readTextFile(file) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => {
-      const text = String(reader.result || '');
-      if (looksBinaryText(text)) {
-        resolve('');
-        return;
-      }
-      resolve(text);
-    };
-    reader.onerror = () => reject(new Error(`Could not read ${file.name}.`));
-    reader.readAsText(file);
-  });
+function decodeTextBuffer(arrayBuffer) {
+  const bytes = new Uint8Array(arrayBuffer);
+  if (bytes.length >= 2 && bytes[0] === 0xff && bytes[1] === 0xfe) {
+    return new TextDecoder('utf-16le').decode(bytes.subarray(2));
+  }
+  if (bytes.length >= 2 && bytes[0] === 0xfe && bytes[1] === 0xff) {
+    return new TextDecoder('utf-16be').decode(bytes.subarray(2));
+  }
+  if (bytes.length >= 3 && bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf) {
+    return new TextDecoder('utf-8').decode(bytes.subarray(3));
+  }
+  // Heuristic for UTF-16 LE without BOM (common on Windows)
+  if (bytes.length >= 4 && bytes[1] === 0 && bytes[3] === 0) {
+    return new TextDecoder('utf-16le').decode(bytes);
+  }
+  return new TextDecoder('utf-8', { fatal: false }).decode(bytes);
+}
+
+function stripRtf(rtf) {
+  return rtf
+    .replace(/\\par[d]?/g, '\n')
+    .replace(/\\tab/g, '\t')
+    .replace(/\\'[0-9a-fA-F]{2}/g, ' ')
+    .replace(/\\[a-zA-Z]+-?\d*\s?/g, '')
+    .replace(/[{}]/g, '')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
+async function readTextFile(file) {
+  const buf = await file.arrayBuffer();
+  let text = decodeTextBuffer(buf);
+  if (getExt(file.name) === '.rtf') {
+    text = stripRtf(text);
+  }
+  if (looksBinaryText(text)) return '';
+  return text;
 }
 
 async function inflateRawBytes(bytes) {
@@ -333,9 +353,53 @@ function xmlToParagraphText(xmlStr) {
   return lines.join('\n');
 }
 
+function extractXlsxRows(sheetXml, sharedStrings) {
+  const doc = new DOMParser().parseFromString(sheetXml, 'application/xml');
+  const rows = doc.getElementsByTagNameNS('*', 'row');
+  const out = [];
+  for (const row of rows) {
+    const cells = row.getElementsByTagNameNS('*', 'c');
+    const vals = [];
+    for (const c of cells) {
+      const type = c.getAttribute('t');
+      const vNode = c.getElementsByTagNameNS('*', 'v')[0];
+      const isNode = c.getElementsByTagNameNS('*', 't')[0];
+      let val = '';
+      if (type === 's' && vNode) {
+        val = sharedStrings[Number(vNode.textContent)] || '';
+      } else if (type === 'inlineStr' && isNode) {
+        val = isNode.textContent || '';
+      } else if (vNode) {
+        val = vNode.textContent || '';
+      }
+      if (val.trim()) vals.push(val.trim());
+    }
+    if (vals.length) out.push(vals.join(' | '));
+  }
+  return out.join('\n');
+}
+
 async function extractOfficeText(file) {
   const ext = getExt(file.name);
   const zip = parseZipEntries(await file.arrayBuffer());
+  if (ext === '.xlsx') {
+    const ssEntry = zip.entries.find((e) => e.name === 'xl/sharedStrings.xml');
+    let sharedStrings = [];
+    if (ssEntry) {
+      const ssXml = await readZipEntryText(zip, ssEntry);
+      const ssDoc = new DOMParser().parseFromString(ssXml, 'application/xml');
+      sharedStrings = [...ssDoc.getElementsByTagNameNS('*', 'si')].map((si) => si.textContent || '');
+    }
+    const sheets = zip.entries
+      .filter((e) => /^xl\/worksheets\/sheet\d+\.xml$/i.test(e.name))
+      .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+    const parts = [];
+    for (const s of sheets) {
+      const txt = extractXlsxRows(await readZipEntryText(zip, s), sharedStrings);
+      if (txt) parts.push(txt);
+    }
+    return parts.join('\n\n');
+  }
   let targets = [];
   if (ext === '.docx') {
     targets = zip.entries.filter((e) => e.name === 'word/document.xml');
@@ -355,22 +419,35 @@ async function extractOfficeText(file) {
   return parts.join('\n\n');
 }
 
-function ensurePdfJs() {
-  if (typeof pdfjsLib !== 'undefined') return Promise.resolve();
+function loadScript(src) {
   return new Promise((resolve, reject) => {
     const script = document.createElement('script');
-    script.src = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
+    script.src = src;
     script.onload = resolve;
-    script.onerror = () => reject(new Error('PDF reader could not load.'));
+    script.onerror = reject;
     document.head.appendChild(script);
   });
 }
 
+async function ensurePdfJs() {
+  if (typeof pdfjsLib !== 'undefined') return;
+  const cdns = [
+    'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js',
+    'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js',
+  ];
+  for (const url of cdns) {
+    try {
+      await loadScript(url);
+      if (typeof pdfjsLib !== 'undefined') return;
+    } catch {
+      /* try next CDN */
+    }
+  }
+  throw new Error('PDF reader could not load.');
+}
+
 async function extractPdfText(arrayBuffer) {
   await ensurePdfJs();
-  if (typeof pdfjsLib === 'undefined') {
-    throw new Error('PDF reader could not load.');
-  }
   try {
     if (pdfjsLib.GlobalWorkerOptions && !pdfjsLib.GlobalWorkerOptions.workerSrc) {
       pdfjsLib.GlobalWorkerOptions.workerSrc =
@@ -402,67 +479,6 @@ async function readFileContent(file) {
   return readTextFile(file);
 }
 
-function readAllDirectoryEntries(reader) {
-  return new Promise((resolve, reject) => {
-    const entries = [];
-    const next = () => {
-      reader.readEntries((batch) => {
-        if (!batch.length) {
-          resolve(entries);
-          return;
-        }
-        entries.push(...batch);
-        next();
-      }, reject);
-    };
-    next();
-  });
-}
-
-async function traverseEntry(entry, prefix = '') {
-  if (!entry) return [];
-  if (entry.isFile) {
-    const file = await new Promise((resolve, reject) => entry.file(resolve, reject));
-    if (prefix) {
-      try {
-        Object.defineProperty(file, '_relativeLabel', { value: `${prefix}${file.name}` });
-      } catch {
-        /* ignore */
-      }
-    }
-    return [file];
-  }
-  if (entry.isDirectory) {
-    if (SKIP_DIRS.has(entry.name)) return [];
-    const children = await readAllDirectoryEntries(entry.createReader());
-    const nested = [];
-    for (const child of children) {
-      nested.push(...(await traverseEntry(child, `${prefix}${entry.name}/`)));
-    }
-    return nested;
-  }
-  return [];
-}
-
-async function collectDroppedFiles(dataTransfer) {
-  const items = dataTransfer && dataTransfer.items ? [...dataTransfer.items] : [];
-  const entries = items
-    .map((it) => (typeof it.webkitGetAsEntry === 'function' ? it.webkitGetAsEntry() : null))
-    .filter(Boolean);
-  if (entries.length) {
-    const out = [];
-    for (const entry of entries) {
-      out.push(...(await traverseEntry(entry)));
-    }
-    return out;
-  }
-  return [...((dataTransfer && dataTransfer.files) || [])];
-}
-
-function fileLabel(file) {
-  return file._relativeLabel || file.webkitRelativePath || file.name || 'file';
-}
-
 async function handleFiles(fileList) {
   const all = [...(fileList || [])];
   if (!all.length) return;
@@ -485,14 +501,14 @@ async function handleFiles(fileList) {
 
   if (!candidates.length) {
     if (skippedTooLarge > 0 && skippedBinary === 0) {
-      showError('Selected file(s) are larger than 5 MB. Please use smaller files.');
+      showError('Selected file(s) are larger than 10 MB. Please use smaller files.');
     } else {
       showError('No readable text, PDF, or document files found.');
     }
     return;
   }
 
-  candidates.sort((a, b) => fileLabel(a).localeCompare(fileLabel(b)));
+  candidates.sort((a, b) => (a.name || '').localeCompare(b.name || ''));
   els.fileStatus.textContent = `Reading ${candidates.length} file${candidates.length > 1 ? 's' : ''}…`;
   hideError();
 
@@ -502,7 +518,7 @@ async function handleFiles(fileList) {
       const raw = await readFileContent(file);
       const trimmed = raw.trim();
       if (trimmed) {
-        sections.push({ label: fileLabel(file), text: trimmed });
+        sections.push({ label: file.name || 'file', text: trimmed });
       } else {
         skippedBinary += 1;
       }
@@ -524,15 +540,10 @@ async function handleFiles(fileList) {
       ? sections[0].text
       : sections.map((s) => `=== ${s.label} ===\n${s.text}`).join('\n\n');
 
-  if (combined.length > maxChars) {
-    showError(
-      `Combined text is too long (${combined.length.toLocaleString()} characters). Maximum is ${maxChars.toLocaleString()}.`
-    );
-    els.fileStatus.textContent = '';
-    return;
-  }
+  const wasTrimmed = combined.length > maxChars;
+  const finalText = wasTrimmed ? combined.slice(0, maxChars) : combined;
 
-  els.inputText.value = combined;
+  els.inputText.value = finalText;
   updateCounts();
 
   const skippedTotal = skippedBinary + skippedTooLarge;
@@ -540,8 +551,11 @@ async function handleFiles(fileList) {
     sections.length === 1
       ? `Loaded: ${sections[0].label}`
       : `Loaded: ${sections.length} files`;
+  const trimNote = wasTrimmed
+    ? ` · trimmed from ${combined.length.toLocaleString()} to ${maxChars.toLocaleString()} chars`
+    : '';
   const skipNote = skippedTotal > 0 ? ` · skipped ${skippedTotal}` : '';
-  els.fileStatus.textContent = `${baseLabel} (${combined.length.toLocaleString()} chars)${skipNote}`;
+  els.fileStatus.textContent = `${baseLabel} (${finalText.length.toLocaleString()} chars)${trimNote}${skipNote}`;
   hideError();
 }
 
@@ -941,9 +955,9 @@ els.inputText.addEventListener('input', updateCounts);
     els.dropHint.hidden = true;
   })
 );
-els.inputText.addEventListener('drop', async (e) => {
-  const files = await collectDroppedFiles(e.dataTransfer).catch(() => []);
-  if (files.length) handleFiles(files);
+els.inputText.addEventListener('drop', (e) => {
+  const files = e.dataTransfer && e.dataTransfer.files;
+  if (files && files.length) handleFiles(files);
 });
 
 els.clearBtn.addEventListener('click', () => {
@@ -960,15 +974,6 @@ els.fileInput.addEventListener('change', () => {
   }
   els.fileInput.value = '';
 });
-if (els.folderBtn && els.folderInput) {
-  els.folderBtn.addEventListener('click', () => els.folderInput.click());
-  els.folderInput.addEventListener('change', () => {
-    if (els.folderInput.files && els.folderInput.files.length) {
-      handleFiles(els.folderInput.files);
-    }
-    els.folderInput.value = '';
-  });
-}
 
 els.copyBtn.addEventListener('click', () => copyText(lastSummary, els.copyBtn));
 els.downloadBtn.addEventListener('click', () =>
