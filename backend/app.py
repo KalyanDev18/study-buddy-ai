@@ -42,7 +42,9 @@ ALLOWED_ORIGINS = [
 ]
 CORS(app, origins=ALLOWED_ORIGINS)
 
-MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
+RAW_MODEL = (os.getenv("GEMINI_MODEL") or "gemini-3.5-flash-lite").strip()
+# Fallback for retired model names still set in existing env configs
+MODEL = "gemini-3.5-flash-lite" if RAW_MODEL == "gemini-2.5-flash" else RAW_MODEL
 MAX_TEXT_CHARS = int(os.getenv("MAX_TEXT_CHARS", "10000"))
 RATE_LIMIT_MAX = int(os.getenv("RATE_LIMIT_MAX", "20"))
 RATE_LIMIT_WINDOW = int(os.getenv("RATE_LIMIT_WINDOW", "60"))
