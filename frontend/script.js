@@ -2,6 +2,7 @@
 
 let maxChars = 10000;
 const HISTORY_KEY = 'studyBuddyHistory';
+const THEME_KEY = 'studyBuddyThemeV3';
 let historyMax = 20;
 const RATE_LIMIT_DEFAULT = 20;
 const APP_VERSION = 'v2.0';
@@ -37,6 +38,8 @@ const els = {
   summaryStats: $('summaryStats'),
   copyBtn: $('copyBtn'),
   downloadBtn: $('downloadBtn'),
+  downloadTxtBtn: $('downloadTxtBtn'),
+  printSummaryBtn: $('printSummaryBtn'),
   cardSection: $('cardSection'),
   cardCount: $('cardCount'),
   noCards: $('noCards'),
@@ -57,6 +60,7 @@ const els = {
   cardRawText: $('cardRawText'),
   copyCardsBtn: $('copyCardsBtn'),
   downloadCardsBtn: $('downloadCardsBtn'),
+  downloadCardsTxtBtn: $('downloadCardsTxtBtn'),
   downloadCsvBtn: $('downloadCsvBtn'),
   historySection: $('historySection'),
   historyList: $('historyList'),
@@ -66,6 +70,7 @@ const els = {
   clearHistoryBtn: $('clearHistoryBtn'),
   navToggle: $('navToggle'),
   navLinks: $('navLinks'),
+  themeToggle: $('themeToggle'),
   healthDot: $('healthDot'),
   healthText: $('healthText'),
   modelBadge: $('modelBadge'),
@@ -867,7 +872,40 @@ function loadFromHistory(item) {
   els[item.type === 'summary' ? 'summarySection' : 'cardSection'].scrollIntoView({ behavior: 'smooth' });
 }
 
-/* ---------------- Navbar / health / footer ---------------- */
+/* ---------------- Navbar / theme / health / footer ---------------- */
+
+function applyTheme(theme) {
+  const isDark = theme === 'dark';
+  if (isDark) document.documentElement.setAttribute('data-theme', 'dark');
+  else document.documentElement.removeAttribute('data-theme');
+  if (els.themeToggle) {
+    els.themeToggle.textContent = isDark ? '☀️' : '🌙';
+    els.themeToggle.setAttribute('aria-label', isDark ? 'Switch to light mode' : 'Switch to dark mode');
+    els.themeToggle.title = isDark ? 'Switch to light mode' : 'Switch to dark mode';
+  }
+}
+
+function initTheme() {
+  let saved = 'light';
+  try {
+    saved = localStorage.getItem(THEME_KEY) || 'light';
+  } catch {
+    /* ignore */
+  }
+  applyTheme(saved);
+  if (els.themeToggle) {
+    els.themeToggle.addEventListener('click', () => {
+      const current = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+      const next = current === 'dark' ? 'light' : 'dark';
+      applyTheme(next);
+      try {
+        localStorage.setItem(THEME_KEY, next);
+      } catch {
+        /* ignore */
+      }
+    });
+  }
+}
 
 function initNav() {
   els.navToggle.addEventListener('click', () => {
@@ -979,10 +1017,23 @@ els.copyBtn.addEventListener('click', () => copyText(lastSummary, els.copyBtn));
 els.downloadBtn.addEventListener('click', () =>
   downloadText(lastSummary, `study-buddy-summary-${todayStamp()}.md`)
 );
+if (els.downloadTxtBtn) {
+  els.downloadTxtBtn.addEventListener('click', () =>
+    downloadText(lastSummary, `study-buddy-summary-${todayStamp()}.txt`, 'text/plain;charset=utf-8')
+  );
+}
+if (els.printSummaryBtn) {
+  els.printSummaryBtn.addEventListener('click', () => window.print());
+}
 els.copyCardsBtn.addEventListener('click', () => copyText(cardsToText(), els.copyCardsBtn));
 els.downloadCardsBtn.addEventListener('click', () =>
   downloadText(cardsToText(), `study-buddy-flashcards-${todayStamp()}.md`)
 );
+if (els.downloadCardsTxtBtn) {
+  els.downloadCardsTxtBtn.addEventListener('click', () =>
+    downloadText(cardsToText(), `study-buddy-flashcards-${todayStamp()}.txt`, 'text/plain;charset=utf-8')
+  );
+}
 els.downloadCsvBtn.addEventListener('click', () =>
   downloadText(cardsToCsv(), `study-buddy-flashcards-${todayStamp()}.csv`, 'text/csv;charset=utf-8')
 );
@@ -1036,6 +1087,7 @@ if ('serviceWorker' in navigator) {
 }
 
 setStatus('', false);
+initTheme();
 initNav();
 updateCounts();
 renderHistory();

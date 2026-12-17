@@ -3,12 +3,12 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <meta name="description" content="AI Study Buddy - Paste notes or upload a file, get bullet summaries and flip-card flashcards via Google Gemini.">
+    <meta name="description" content="AI Study Buddy - Paste notes or upload files, get bullet summaries and flip-card flashcards via Google Gemini.">
     <meta property="og:title" content="AI Study Buddy - Summarize &amp; Flashcards">
-    <meta property="og:description" content="Paste notes, upload .txt/.md/.pdf, get summaries and flashcards.">
+    <meta property="og:description" content="Paste notes, upload files in any format, get summaries and flashcards.">
     <meta property="og:type" content="website">
     <title>AI Study Buddy - Summarize &amp; Flashcards</title>
-    <meta name="theme-color" content="#2563eb">
+    <meta name="theme-color" content="#0f172a">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -16,7 +16,7 @@
     <link rel="manifest" href="manifest.json">
     <link rel="icon" href="icon-192.png" type="image/png">
     <link rel="apple-touch-icon" href="icon-192.png">
-    <link rel="stylesheet" href="style.css?v=9">
+    <link rel="stylesheet" href="style.css?v=11">
 </head>
 <body>
     <a class="skip-link" href="#studio">Skip to studio</a>
@@ -33,6 +33,7 @@
                 <a href="#historySection" class="nav-link">History</a>
             </div>
             <div class="nav-right">
+                <button id="themeToggle" class="theme-toggle" type="button" aria-label="Switch to dark mode" title="Toggle dark mode">🌙</button>
                 <span class="health" id="healthDot" title="API status: checking…">
                     <span class="health-dot" aria-hidden="true"></span>
                     <span id="healthText">checking…</span>
@@ -46,7 +47,7 @@
         <header class="hero">
             <p class="eyebrow">Summarize · Flashcards · Revise</p>
             <h1>Turn messy notes into clear summaries &amp; flashcards</h1>
-            <p class="lede">Paste your notes or upload a file below. Pick an action — AI returns bullets you can copy, download, flip through, and revisit from history.</p>
+            <p class="lede">Paste your notes or upload any study file below. Pick an action — AI returns bullets you can copy, download, flip through, and revisit from history.</p>
             <div class="stat-chips" aria-label="Real app limits">
                 <span class="chip">📝 <strong id="statChars">10,000</strong>&nbsp;char limit</span>
                 <span class="chip">⚡ <strong id="statRate">20</strong>&nbsp;/ min per IP</span>
@@ -61,9 +62,9 @@
         <section class="how" id="how" aria-label="Workflow">
             <h2>How it works</h2>
             <ol class="steps">
-                <li><span class="step-n">01</span><strong>Paste / upload</strong><span>Type, paste, drag-drop or upload .txt / .md / .pdf.</span></li>
+                <li><span class="step-n">01</span><strong>Paste / upload</strong><span>Type, paste, drag-drop or upload files in any format.</span></li>
                 <li><span class="step-n">02</span><strong>Pick an action</strong><span>Summarize for bullets, Flashcards for Q&amp;A flip cards.</span></li>
-                <li><span class="step-n">03</span><strong>Review &amp; export</strong><span>Copy, download Markdown/CSV, flip and shuffle cards.</span></li>
+                <li><span class="step-n">03</span><strong>Review &amp; download</strong><span>Copy, download .md / .txt / .csv, or print as PDF.</span></li>
                 <li><span class="step-n">04</span><strong>Revisit</strong><span>History saves last 20 results locally in your browser.</span></li>
             </ol>
         </section>
@@ -118,7 +119,9 @@
                     <div class="action-row">
                         <span class="muted small" id="summaryStats"></span>
                         <button id="copyBtn" type="button" class="ghost-btn">📋 Copy</button>
-                        <button id="downloadBtn" type="button" class="ghost-btn">💾 .md</button>
+                        <button id="downloadBtn" type="button" class="ghost-btn">⬇ .md</button>
+                        <button id="downloadTxtBtn" type="button" class="ghost-btn">⬇ .txt</button>
+                        <button id="printSummaryBtn" type="button" class="ghost-btn">🖨 PDF</button>
                     </div>
                 </div>
                 <div id="outputBox" class="output-box">
@@ -133,8 +136,9 @@
                         <button id="shuffleBtn" type="button" class="ghost-btn">🔀 Shuffle</button>
                         <button id="gridToggleBtn" type="button" class="ghost-btn" aria-pressed="false">▦ Grid</button>
                         <button id="copyCardsBtn" type="button" class="ghost-btn">📋 Copy</button>
-                        <button id="downloadCardsBtn" type="button" class="ghost-btn">💾 .md</button>
-                        <button id="downloadCsvBtn" type="button" class="ghost-btn">💾 .csv</button>
+                        <button id="downloadCardsBtn" type="button" class="ghost-btn">⬇ .md</button>
+                        <button id="downloadCardsTxtBtn" type="button" class="ghost-btn">⬇ .txt</button>
+                        <button id="downloadCsvBtn" type="button" class="ghost-btn">⬇ .csv</button>
                     </div>
                 </div>
                 <div class="progress" id="cardProgressWrap" hidden>
@@ -187,12 +191,15 @@
             <div class="trust-card"><strong>⚡ Guarded API</strong><span>Per-IP rate limit, 10k char cap, CORS allowlist, cached repeats.</span></div>
             <div class="trust-card"><strong>🤖 Gemini powered</strong><span id="trustModel">Model loads from /api/health…</span></div>
         </section>
-
-        <footer>
-            <p>Made by <strong>Kalyan Dev ❤️</strong> · Powered by Google Gemini · <span id="footModel">model: …</span> · <span id="footVersion">v1</span> · <span id="footYear">2026</span></p>
-        </footer>
     </div>
 
-    <script src="script.js?v=9"></script>
+    <footer class="site-footer">
+        <div class="footer-inner">
+            <p class="footer-credit">Made with ❤️ by <strong>Kalyan Dev</strong></p>
+            <p class="footer-meta">Powered by Google Gemini · <span id="footModel">model: …</span> · <span id="footVersion">v1</span> · <span id="footYear">2026</span></p>
+        </div>
+    </footer>
+
+    <script src="script.js?v=11"></script>
 </body>
 </html>
