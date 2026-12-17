@@ -187,6 +187,7 @@ function todayStamp() {
 
 function setStatus(text, show) {
   els.statusBar.hidden = !show;
+  els.statusBar.style.display = show ? 'flex' : 'none';
   els.statusText.textContent = text || 'Thinking...';
   els.summarizeBtn.disabled = show;
   els.flashcardBtn.disabled = show;
@@ -1029,6 +1030,7 @@ if ('serviceWorker' in navigator) {
   });
 }
 
+setStatus('', false);
 initNav();
 updateCounts();
 renderHistory();
