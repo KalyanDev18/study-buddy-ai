@@ -142,22 +142,23 @@ function renderMarkdown(md) {
       html += `<h${h[1].length}>${inline(h[2])}</h${h[1].length}>`;
       continue;
     }
-    if (/^[-*+]\s+/.test(line)) {
+    const trimmed = line.trimStart();
+    if (/^[-*+]\s+/.test(trimmed)) {
       if (listTag !== 'ul') {
         closeList();
         listTag = 'ul';
         html += '<ul>';
       }
-      html += '<li>' + inline(line.replace(/^[-*+]\s+/, '')) + '</li>';
+      html += '<li>' + inline(trimmed.replace(/^[-*+]\s+/, '')) + '</li>';
       continue;
     }
-    if (/^\d+[.)]\s+/.test(line)) {
+    if (/^\d+[.)]\s+/.test(trimmed)) {
       if (listTag !== 'ol') {
         closeList();
         listTag = 'ol';
         html += '<ol>';
       }
-      html += '<li>' + inline(line.replace(/^\d+[.)]\s+/, '')) + '</li>';
+      html += '<li>' + inline(trimmed.replace(/^\d+[.)]\s+/, '')) + '</li>';
       continue;
     }
     closeList();
