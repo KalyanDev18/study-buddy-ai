@@ -70,6 +70,7 @@ const els = {
   clearHistoryBtn: $('clearHistoryBtn'),
   navToggle: $('navToggle'),
   navLinks: $('navLinks'),
+  navDownloadBtn: $('navDownloadBtn'),
   themeToggle: $('themeToggle'),
   healthDot: $('healthDot'),
   healthText: $('healthText'),
@@ -89,6 +90,7 @@ let gridMode = false;
 let lastSummary = '';
 let lastCards = [];
 let lastRaw = '';
+let lastResultType = null;
 let historyFilter = 'all';
 let aborter = null;
 
@@ -601,11 +603,13 @@ async function askAI(mode) {
     }
     if (mode === 'summarize') {
       lastSummary = data.result || '';
+      lastResultType = 'summary';
       renderSummary();
       saveHistory('summary', text, lastSummary, null);
     } else {
       lastCards = Array.isArray(data.cards) ? data.cards : [];
       lastRaw = data.result || '';
+      lastResultType = 'flashcards';
       renderCards(lastCards, lastRaw);
       saveHistory('flashcards', text, lastRaw, lastCards);
     }
@@ -861,10 +865,12 @@ function loadFromHistory(item) {
   hideError();
   if (item.type === 'summary') {
     lastSummary = item.output || '';
+    lastResultType = 'summary';
     renderSummary();
   } else {
     lastCards = Array.isArray(item.cards) ? item.cards : [];
     lastRaw = item.output || '';
+    lastResultType = 'flashcards';
     gridMode = false;
     syncGridBtn();
     renderCards(lastCards, lastRaw);
@@ -1012,6 +1018,31 @@ els.fileInput.addEventListener('change', () => {
   }
   els.fileInput.value = '';
 });
+
+if (els.navDownloadBtn) {
+  els.navDownloadBtn.addEventListener('click', () => {
+    if (lastResultType === 'flashcards' && lastCards.length) {
+      downloadText(cardsToText(), `study-buddy-flashcards-${todayStamp()}.md`);
+      return;
+    }
+    if (lastSummary) {
+      downloadText(lastSummary, `study-buddy-summary-${todayStamp()}.md`);
+      return;
+    }
+    if (lastCards.length) {
+      downloadText(cardsToText(), `study-buddy-flashcards-${todayStamp()}.md`);
+      return;
+    }
+    const notes = els.inputText.value.trim();
+    if (notes) {
+      downloadText(notes, `study-buddy-notes-${todayStamp()}.txt`, 'text/plain;charset=utf-8');
+      return;
+    }
+    showError('Enter notes or generate a summary/flashcards first to download.');
+    els.inputText.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    els.inputText.focus();
+  });
+}
 
 els.copyBtn.addEventListener('click', () => copyText(lastSummary, els.copyBtn));
 els.downloadBtn.addEventListener('click', () =>

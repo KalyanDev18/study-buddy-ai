@@ -8,7 +8,7 @@
     <meta property="og:description" content="Paste notes, upload files in any format, get summaries and flashcards.">
     <meta property="og:type" content="website">
     <title>AI Study Buddy - Summarize &amp; Flashcards</title>
-    <meta name="theme-color" content="#0f172a">
+    <meta name="theme-color" content="#000000">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -16,7 +16,7 @@
     <link rel="manifest" href="manifest.json">
     <link rel="icon" href="icon-192.png" type="image/png">
     <link rel="apple-touch-icon" href="icon-192.png">
-    <link rel="stylesheet" href="style.css?v=11">
+    <link rel="stylesheet" href="style.css?v=12">
 </head>
 <body>
     <a class="skip-link" href="#studio">Skip to studio</a>
@@ -33,6 +33,7 @@
                 <a href="#historySection" class="nav-link">History</a>
             </div>
             <div class="nav-right">
+                <button id="navDownloadBtn" class="nav-download" type="button" title="Download latest output or notes">⬇ <span class="nav-dl-text">Download</span></button>
                 <button id="themeToggle" class="theme-toggle" type="button" aria-label="Switch to dark mode" title="Toggle dark mode">🌙</button>
                 <span class="health" id="healthDot" title="API status: checking…">
                     <span class="health-dot" aria-hidden="true"></span>
@@ -200,6 +201,6 @@
         </div>
     </footer>
 
-    <script src="script.js?v=11"></script>
+    <script src="script.js?v=12"></script>
 </body>
 </html>
