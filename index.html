@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="description" content="AI Study Buddy - Paste notes or upload a file, get bullet summaries and flip-card flashcards via Google Gemini.">
+    <meta property="og:title" content="AI Study Buddy - Summarize &amp; Flashcards">
+    <meta property="og:description" content="Paste notes, upload .txt/.md/.pdf, get summaries and flashcards.">
+    <meta property="og:type" content="website">
+    <title>AI Study Buddy - Summarize &amp; Flashcards</title>
+    <meta name="theme-color" content="#2563eb">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Study Buddy">
+    <link rel="manifest" href="manifest.json">
+    <link rel="icon" href="icon-192.png" type="image/png">
+    <link rel="apple-touch-icon" href="icon-192.png">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <a class="skip-link" href="#studio">Skip to studio</a>
+
+    <nav class="navbar" aria-label="Primary">
+        <div class="nav-inner">
+            <a class="brand" href="#top" aria-label="AI Study Buddy home">
+                <span class="brand-icon" aria-hidden="true">📚</span>
+                <span class="brand-text">AI Study Buddy</span>
+            </a>
+            <div class="nav-links" id="navLinks">
+                <a href="#studio" class="nav-link">Studio</a>
+                <a href="#how" class="nav-link">How it works</a>
+                <a href="#historySection" class="nav-link">History</a>
+            </div>
+            <div class="nav-right">
+                <span class="health" id="healthDot" title="API status: checking…">
+                    <span class="health-dot" aria-hidden="true"></span>
+                    <span id="healthText">checking…</span>
+                </span>
+                <button id="navToggle" class="nav-toggle" type="button" aria-expanded="false" aria-controls="navLinks" aria-label="Toggle navigation">☰</button>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container" id="top">
+        <header class="hero">
+            <p class="eyebrow">Summarize · Flashcards · Revise</p>
+            <h1>Turn messy notes into clear summaries &amp; flashcards</h1>
+            <p class="lede">Paste your notes or upload a file below. Pick an action — AI returns bullets you can copy, download, flip through, and revisit from history.</p>
+            <div class="stat-chips" aria-label="Real app limits">
+                <span class="chip">📝 <strong id="statChars">10,000</strong>&nbsp;char limit</span>
+                <span class="chip">⚡ <strong id="statRate">20</strong>&nbsp;/ min per IP</span>
+                <span class="chip">🕘 <strong id="statHistory">20</strong>&nbsp;history slots</span>
+            </div>
+            <div class="hero-cta">
+                <a class="cta-primary" href="#studio">Start studying ↓</a>
+                <a class="cta-ghost" href="#how">How it works</a>
+            </div>
+        </header>
+
+        <section class="how" id="how" aria-label="Workflow">
+            <h2>How it works</h2>
+            <ol class="steps">
+                <li><span class="step-n">01</span><strong>Paste / upload</strong><span>Type, paste, drag-drop or upload .txt / .md / .pdf.</span></li>
+                <li><span class="step-n">02</span><strong>Pick an action</strong><span>Summarize for bullets, Flashcards for Q&amp;A flip cards.</span></li>
+                <li><span class="step-n">03</span><strong>Review &amp; export</strong><span>Copy, download Markdown/CSV, flip and shuffle cards.</span></li>
+                <li><span class="step-n">04</span><strong>Revisit</strong><span>History saves last 20 results locally in your browser.</span></li>
+            </ol>
+        </section>
+
+        <main id="studio" aria-label="Study studio">
+            <section class="input-section card" aria-label="Study material input">
+                <div class="card-head">
+                    <h2>Studio input</h2>
+                    <span class="muted" id="modelBadge" title="AI model">model: …</span>
+                </div>
+                <label class="visually-hidden" for="inputText">Paste your study material</label>
+                <textarea id="inputText" placeholder="Paste your lecture notes or topic text here… (or drag-drop a .txt / .md / .pdf file onto this box)"
+                          aria-describedby="charCount wordCount readTime tokenCount"></textarea>
+                <div class="input-meta">
+                    <span id="charCount" aria-live="polite">0 / 10,000</span>
+                    <span id="wordCount" aria-live="polite">0 words</span>
+                    <span id="readTime" aria-live="polite">~0 min read</span>
+                    <span id="tokenCount" aria-live="polite">~0 tokens</span>
+                </div>
+                <div class="drop-hint" id="dropHint" hidden>Drop file to load it</div>
+                <div class="file-row">
+                    <input type="file" id="fileInput" accept=".txt,.md,.pdf" hidden>
+                    <button id="fileBtn" type="button" class="ghost-btn">📄 Upload file (.txt, .md, .pdf)</button>
+                    <button id="clearBtn" type="button" class="ghost-btn">🗑 Clear</button>
+                    <span id="fileStatus" class="file-status" aria-live="polite"></span>
+                </div>
+            </section>
+
+            <div class="actions-grid" aria-label="Choose AI action">
+                <button id="summarizeBtn" class="action-card" type="button">
+                    <span class="action-icon" aria-hidden="true">✨</span>
+                    <span class="action-title">Summarize Text</span>
+                    <span class="action-desc">Crisp bullets in simple language. Best for revision.</span>
+                </button>
+                <button id="flashcardBtn" class="action-card" type="button">
+                    <span class="action-icon" aria-hidden="true">🃏</span>
+                    <span class="action-title">Generate Flashcards</span>
+                    <span class="action-desc">Q &amp; A flip cards with shuffle + progress.</span>
+                </button>
+            </div>
+
+            <div id="statusBar" class="status-bar" role="status" aria-live="polite" hidden>
+                <span class="mini-spinner" aria-hidden="true"></span>
+                <span id="statusText">Thinking...</span>
+                <button id="cancelBtn" type="button" class="ghost-btn small">Cancel</button>
+            </div>
+            <div id="errorBox" class="error-box" role="alert" hidden></div>
+
+            <section id="summarySection" class="output-section card" hidden>
+                <div class="section-head">
+                    <h2>Summary</h2>
+                    <div class="action-row">
+                        <span class="muted small" id="summaryStats"></span>
+                        <button id="copyBtn" type="button" class="ghost-btn">📋 Copy</button>
+                        <button id="downloadBtn" type="button" class="ghost-btn">💾 .md</button>
+                    </div>
+                </div>
+                <div id="outputBox" class="output-box">
+                    <div id="outputText"></div>
+                </div>
+            </section>
+
+            <section id="cardSection" class="output-section card" hidden>
+                <div class="section-head">
+                    <h2>Flashcards (<span id="cardCount">0</span>)</h2>
+                    <div class="action-row">
+                        <button id="shuffleBtn" type="button" class="ghost-btn">🔀 Shuffle</button>
+                        <button id="gridToggleBtn" type="button" class="ghost-btn" aria-pressed="false">▦ Grid</button>
+                        <button id="copyCardsBtn" type="button" class="ghost-btn">📋 Copy</button>
+                        <button id="downloadCardsBtn" type="button" class="ghost-btn">💾 .md</button>
+                        <button id="downloadCsvBtn" type="button" class="ghost-btn">💾 .csv</button>
+                    </div>
+                </div>
+                <div class="progress" id="cardProgressWrap" hidden>
+                    <div class="progress-bar" id="cardProgressBar"></div>
+                </div>
+                <div id="noCards" class="no-cards" hidden>Could not build flashcards. Showing raw output below.</div>
+                <div class="card-viewer" id="cardViewer" hidden>
+                    <div id="flashcard" class="flashcard" role="button" tabindex="0" aria-label="Flashcard. Press Enter or Space to flip.">
+                        <div class="flashcard-inner">
+                            <div class="flashcard-face front" id="cardFront"></div>
+                            <div class="flashcard-face back" id="cardBack"></div>
+                        </div>
+                    </div>
+                    <p class="flip-hint">Tap card or press Enter to flip · ← → to navigate</p>
+                    <div class="card-controls">
+                        <button id="prevBtn" type="button" aria-label="Previous card">← Prev</button>
+                        <span id="cardPosition" aria-live="polite">1 / 1</span>
+                        <button id="nextBtn" type="button" aria-label="Next card">Next →</button>
+                    </div>
+                </div>
+                <div id="cardGrid" class="card-grid" hidden></div>
+                <details id="cardRawWrap" class="raw-details" hidden>
+                    <summary>Raw AI output</summary>
+                    <div id="cardRawBox" class="output-box raw">
+                        <div id="cardRawText"></div>
+                    </div>
+                </details>
+            </section>
+
+            <section id="historySection" class="output-section card" hidden>
+                <div class="section-head wrap">
+                    <h2>History (<span id="historyCount">0</span>/20)</h2>
+                    <div class="action-row wrap">
+                        <div class="filter-row" role="group" aria-label="Filter history">
+                            <button type="button" class="ghost-btn small filter-btn active" data-filter="all">All</button>
+                            <button type="button" class="ghost-btn small filter-btn" data-filter="summary">Summaries</button>
+                            <button type="button" class="ghost-btn small filter-btn" data-filter="flashcards">Flashcards</button>
+                        </div>
+                        <input type="search" id="historySearch" placeholder="Search history…" aria-label="Search history">
+                        <button id="clearHistoryBtn" type="button" class="ghost-btn">🗑 Clear</button>
+                    </div>
+                </div>
+                <ul id="historyList" class="history-list"></ul>
+                <p class="muted small" id="historyEmpty" hidden>No history yet — your past summaries and flashcard sets will appear here.</p>
+            </section>
+        </main>
+
+        <section class="trust" aria-label="Stack and limits">
+            <div class="trust-card"><strong>🔒 Private by default</strong><span>API key stays on the server. History lives only in your browser (localStorage).</span></div>
+            <div class="trust-card"><strong>⚡ Guarded API</strong><span>Per-IP rate limit, 10k char cap, CORS allowlist, cached repeats.</span></div>
+            <div class="trust-card"><strong>🤖 Gemini powered</strong><span id="trustModel">Model loads from /api/health…</span></div>
+        </section>
+
+        <footer>
+            <p>Powered by Google Gemini · <span id="footModel">model: …</span> · <span id="footVersion">v1</span> · <span id="footYear">2026</span></p>
+        </footer>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+</html>

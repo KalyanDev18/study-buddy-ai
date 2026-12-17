@@ -1,0 +1,766 @@
+'use strict';
+
+let maxChars = 10000;
+const HISTORY_KEY = 'studyBuddyHistory';
+let historyMax = 20;
+const RATE_LIMIT_DEFAULT = 20;
+const APP_VERSION = 'v2.0';
+
+const $ = (id) => document.getElementById(id);
+
+const els = {
+  inputText: $('inputText'),
+  charCount: $('charCount'),
+  wordCount: $('wordCount'),
+  readTime: $('readTime'),
+  tokenCount: $('tokenCount'),
+  fileStatus: $('fileStatus'),
+  fileInput: $('fileInput'),
+  fileBtn: $('fileBtn'),
+  clearBtn: $('clearBtn'),
+  dropHint: $('dropHint'),
+  summarizeBtn: $('summarizeBtn'),
+  flashcardBtn: $('flashcardBtn'),
+  statusBar: $('statusBar'),
+  statusText: $('statusText'),
+  cancelBtn: $('cancelBtn'),
+  errorBox: $('errorBox'),
+  summarySection: $('summarySection'),
+  outputText: $('outputText'),
+  summaryStats: $('summaryStats'),
+  copyBtn: $('copyBtn'),
+  downloadBtn: $('downloadBtn'),
+  cardSection: $('cardSection'),
+  cardCount: $('cardCount'),
+  noCards: $('noCards'),
+  cardViewer: $('cardViewer'),
+  cardGrid: $('cardGrid'),
+  flashcard: $('flashcard'),
+  cardFront: $('cardFront'),
+  cardBack: $('cardBack'),
+  prevBtn: $('prevBtn'),
+  nextBtn: $('nextBtn'),
+  shuffleBtn: $('shuffleBtn'),
+  gridToggleBtn: $('gridToggleBtn'),
+  cardPosition: $('cardPosition'),
+  cardProgressWrap: $('cardProgressWrap'),
+  cardProgressBar: $('cardProgressBar'),
+  cardRawWrap: $('cardRawWrap'),
+  cardRawBox: $('cardRawBox'),
+  cardRawText: $('cardRawText'),
+  copyCardsBtn: $('copyCardsBtn'),
+  downloadCardsBtn: $('downloadCardsBtn'),
+  downloadCsvBtn: $('downloadCsvBtn'),
+  historySection: $('historySection'),
+  historyList: $('historyList'),
+  historyCount: $('historyCount'),
+  historyEmpty: $('historyEmpty'),
+  historySearch: $('historySearch'),
+  clearHistoryBtn: $('clearHistoryBtn'),
+  navToggle: $('navToggle'),
+  navLinks: $('navLinks'),
+  healthDot: $('healthDot'),
+  healthText: $('healthText'),
+  modelBadge: $('modelBadge'),
+  statChars: $('statChars'),
+  statRate: $('statRate'),
+  statHistory: $('statHistory'),
+  trustModel: $('trustModel'),
+  footModel: $('footModel'),
+  footVersion: $('footVersion'),
+  footYear: $('footYear'),
+};
+
+let cards = [];
+let cardIndex = 0;
+let gridMode = false;
+let lastSummary = '';
+let lastCards = [];
+let lastRaw = '';
+let historyFilter = 'all';
+let aborter = null;
+
+/* ---------------- Utilities ---------------- */
+
+function escapeHtml(s) {
+  return s
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function inline(text) {
+  return text
+    .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+    .replace(/\*([^*]+)\*/g, '<em>$1</em>')
+    .replace(/`([^`]+)`/g, '<code>$1</code>');
+}
+
+function renderMarkdown(md) {
+  const lines = escapeHtml(md).split('\n');
+  let html = '';
+  let listTag = null;
+  let inCode = false;
+  let code = [];
+  const closeList = () => {
+    if (listTag) {
+      html += `</${listTag}>`;
+      listTag = null;
+    }
+  };
+  for (const raw of lines) {
+    const line = raw.trimEnd();
+    if (line.startsWith('```')) {
+      if (inCode) {
+        html += '<pre><code>' + code.join('\n') + '</code></pre>';
+        code = [];
+        inCode = false;
+      } else {
+        closeList();
+        inCode = true;
+      }
+      continue;
+    }
+    if (inCode) {
+      code.push(line);
+      continue;
+    }
+    const h = line.match(/^(#{1,6})\s+(.*)$/);
+    if (h) {
+      closeList();
+      html += `<h${h[1].length}>${inline(h[2])}</h${h[1].length}>`;
+      continue;
+    }
+    if (/^[-*+]\s+/.test(line)) {
+      if (listTag !== 'ul') {
+        closeList();
+        listTag = 'ul';
+        html += '<ul>';
+      }
+      html += '<li>' + inline(line.replace(/^[-*+]\s+/, '')) + '</li>';
+      continue;
+    }
+    if (/^\d+[.)]\s+/.test(line)) {
+      if (listTag !== 'ol') {
+        closeList();
+        listTag = 'ol';
+        html += '<ol>';
+      }
+      html += '<li>' + inline(line.replace(/^\d+[.)]\s+/, '')) + '</li>';
+      continue;
+    }
+    closeList();
+    if (line.trim() === '') continue;
+    html += '<p>' + inline(line) + '</p>';
+  }
+  if (inCode) html += '<pre><code>' + code.join('\n') + '</code></pre>';
+  closeList();
+  return html;
+}
+
+function countWords(s) {
+  const m = s.trim().match(/\S+/g);
+  return m ? m.length : 0;
+}
+function readingMins(words) {
+  if (!words) return 0;
+  return Math.max(1, Math.round(words / 200));
+}
+function estTokens(chars) {
+  return Math.ceil(chars / 4);
+}
+function todayStamp() {
+  return new Date().toISOString().slice(0, 10);
+}
+
+function setStatus(text, show) {
+  els.statusBar.hidden = !show;
+  els.statusText.textContent = text || 'Thinking...';
+  els.summarizeBtn.disabled = show;
+  els.flashcardBtn.disabled = show;
+}
+
+function showError(msg) {
+  els.errorBox.textContent = msg;
+  els.errorBox.hidden = false;
+}
+function hideError() {
+  els.errorBox.hidden = true;
+  els.errorBox.textContent = '';
+}
+
+function updateCounts() {
+  const v = els.inputText.value;
+  const n = v.length;
+  const w = countWords(v);
+  els.charCount.textContent = `${n.toLocaleString()} / ${maxChars.toLocaleString()}`;
+  els.charCount.classList.toggle('over-limit', n > maxChars);
+  if (els.wordCount) els.wordCount.textContent = `${w.toLocaleString()} words`;
+  if (els.readTime) els.readTime.textContent = `~${readingMins(w)} min read`;
+  if (els.tokenCount) els.tokenCount.textContent = `~${estTokens(n).toLocaleString()} tokens`;
+}
+
+/* ---------------- File upload ---------------- */
+
+function readTextFile(file, onText) {
+  const reader = new FileReader();
+  reader.onload = () => onText(String(reader.result || ''));
+  reader.onerror = () => showError('Could not read that file. Please try another one.');
+  reader.readAsText(file);
+}
+
+function extractPdfText(arrayBuffer, onText) {
+  const loadPdf = () => {
+    if (typeof pdfjsLib === 'undefined') {
+      showError('PDF reader could not load. Please try a .txt or .md file instead.');
+      return;
+    }
+    try {
+      if (pdfjsLib.GlobalWorkerOptions && !pdfjsLib.GlobalWorkerOptions.workerSrc) {
+        pdfjsLib.GlobalWorkerOptions.workerSrc =
+          'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+      }
+    } catch {
+      /* ignore */
+    }
+    pdfjsLib
+      .getDocument({ data: arrayBuffer })
+      .promise.then(async (pdf) => {
+        let out = '';
+        const maxPages = Math.min(pdf.numPages, 30);
+        for (let i = 1; i <= maxPages; i += 1) {
+          const page = await pdf.getPage(i);
+          const content = await page.getTextContent();
+          out += content.items.map((it) => it.str || '').join(' ') + '\n';
+          if (out.length > maxChars + 2000) break;
+        }
+        onText(out);
+      })
+      .catch(() => showError('Could not read that PDF. Please try a .txt or .md file instead.'));
+  };
+  if (typeof pdfjsLib !== 'undefined') {
+    loadPdf();
+    return;
+  }
+  const script = document.createElement('script');
+  script.src = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
+  script.onload = loadPdf;
+  script.onerror = () => showError('PDF reader could not load. Please try a .txt or .md file instead.');
+  document.head.appendChild(script);
+}
+
+function handleFile(file) {
+  if (!file) return;
+  const name = (file.name || '').toLowerCase();
+  if (file.size > 5 * 1024 * 1024) {
+    showError('File is larger than 5 MB. Please use a smaller file.');
+    return;
+  }
+  const apply = (text) => {
+    if (!text.trim()) {
+      showError('That file appears to be empty.');
+      return;
+    }
+    if (text.length > maxChars) {
+      showError(
+        `File is too long (${text.length.toLocaleString()} characters). Maximum is ${maxChars.toLocaleString()}.`
+      );
+      return;
+    }
+    els.inputText.value = text;
+    updateCounts();
+    els.fileStatus.textContent = `Loaded: ${file.name} (${text.length.toLocaleString()} chars)`;
+    hideError();
+  };
+  if (name.endsWith('.pdf')) {
+    file
+      .arrayBuffer()
+      .then((buf) => extractPdfText(buf, apply))
+      .catch(() => showError('Could not read that PDF.'));
+  } else {
+    readTextFile(file, apply);
+  }
+}
+
+/* ---------------- API ---------------- */
+
+async function askAI(mode) {
+  const text = els.inputText.value.trim();
+  hideError();
+  if (!text) {
+    showError('Please enter some text or upload a study file first.');
+    els.inputText.focus();
+    return;
+  }
+  if (text.length > maxChars) {
+    showError(
+      `Text is too long (${text.length.toLocaleString()} characters). Maximum is ${maxChars.toLocaleString()}.`
+    );
+    return;
+  }
+  if (aborter) aborter.abort();
+  aborter = new AbortController();
+  setStatus(mode === 'summarize' ? 'Summarizing…' : 'Building flashcards…', true);
+  try {
+    const response = await fetch(`/api/${mode}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text }),
+      signal: aborter.signal,
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      showError(data.error || `Server error (${response.status}). Please try again later.`);
+      return;
+    }
+    if (data.error) {
+      showError(data.error);
+      return;
+    }
+    if (mode === 'summarize') {
+      lastSummary = data.result || '';
+      renderSummary();
+      saveHistory('summary', text, lastSummary, null);
+    } else {
+      lastCards = Array.isArray(data.cards) ? data.cards : [];
+      lastRaw = data.result || '';
+      renderCards(lastCards, lastRaw);
+      saveHistory('flashcards', text, lastRaw, lastCards);
+    }
+    hideError();
+  } catch (err) {
+    if (err && err.name === 'AbortError') return;
+    console.error(err);
+    showError('Could not reach the server. Check your connection and try again.');
+  } finally {
+    setStatus('', false);
+    aborter = null;
+  }
+}
+
+/* ---------------- Summary rendering ---------------- */
+
+function renderSummary() {
+  els.summarySection.hidden = false;
+  els.outputText.innerHTML = lastSummary
+    ? renderMarkdown(lastSummary)
+    : '<p><em>Nothing to show.</em></p>';
+  const w = countWords(lastSummary);
+  els.summaryStats.textContent = lastSummary ? `${w.toLocaleString()} words · ~${readingMins(w)} min` : '';
+  els.summarySection.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+/* ---------------- Flashcard rendering ---------------- */
+
+function renderCards(cardsArr, raw) {
+  els.cardSection.hidden = false;
+  els.cardCount.textContent = String(cardsArr.length);
+  const hasCards = cardsArr.length > 0;
+  els.cardViewer.hidden = !hasCards || gridMode;
+  els.noCards.hidden = hasCards;
+  els.cardRawWrap.hidden = !raw;
+  els.cardRawWrap.open = !hasCards && !!raw;
+  if (raw) els.cardRawText.innerHTML = renderMarkdown(raw);
+  els.cardProgressWrap.hidden = !hasCards;
+  cards = cardsArr;
+  cardIndex = 0;
+  if (hasCards) {
+    showCard();
+    renderGrid();
+  } else {
+    updateCardNav();
+  }
+  els.cardSection.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+function showCard() {
+  const card = cards[cardIndex];
+  if (!card) return;
+  els.cardFront.textContent = card.question || 'No question';
+  els.cardBack.textContent = card.answer || 'No answer';
+  els.flashcard.classList.remove('flipped');
+  updateCardNav();
+}
+
+function updateCardNav() {
+  els.cardPosition.textContent = `${cards.length ? cardIndex + 1 : 0} / ${cards.length}`;
+  els.prevBtn.disabled = cards.length === 0;
+  els.nextBtn.disabled = cards.length === 0;
+  const pct = cards.length ? Math.round(((cardIndex + 1) / cards.length) * 100) : 0;
+  els.cardProgressBar.style.width = pct + '%';
+  els.cardProgressWrap.setAttribute('aria-label', `Progress ${pct}%`);
+  if (cards.length === 0) els.flashcard.classList.remove('flipped');
+}
+
+function nextCard() {
+  if (!cards.length) return;
+  cardIndex = (cardIndex + 1) % cards.length;
+  showCard();
+}
+function prevCard() {
+  if (!cards.length) return;
+  cardIndex = (cardIndex - 1 + cards.length) % cards.length;
+  showCard();
+}
+function toggleFlip() {
+  if (!cards.length) return;
+  els.flashcard.classList.toggle('flipped');
+}
+function shuffleCards() {
+  if (cards.length < 2) return;
+  for (let i = cards.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [cards[i], cards[j]] = [cards[j], cards[i]];
+  }
+  lastCards = cards.slice();
+  cardIndex = 0;
+  showCard();
+  renderGrid();
+}
+function renderGrid() {
+  els.cardGrid.innerHTML = '';
+  if (!gridMode) {
+    els.cardGrid.hidden = true;
+    els.cardViewer.hidden = cards.length === 0;
+    return;
+  }
+  els.cardGrid.hidden = false;
+  els.cardViewer.hidden = true;
+  cards.forEach((c, i) => {
+    const d = document.createElement('div');
+    d.className = 'mini-card';
+    const q = document.createElement('div');
+    q.className = 'q';
+    q.textContent = `Q${i + 1}: ${c.question}`;
+    const a = document.createElement('div');
+    a.className = 'a';
+    a.textContent = c.answer;
+    d.append(q, a);
+    d.addEventListener('click', () => {
+      gridMode = false;
+      syncGridBtn();
+      cardIndex = i;
+      els.cardViewer.hidden = false;
+      els.cardGrid.hidden = true;
+      showCard();
+    });
+    els.cardGrid.appendChild(d);
+  });
+}
+function syncGridBtn() {
+  els.gridToggleBtn.setAttribute('aria-pressed', String(gridMode));
+  els.gridToggleBtn.textContent = gridMode ? '🃏 Viewer' : '▦ Grid';
+}
+
+/* ---------------- Copy / Download ---------------- */
+
+async function copyText(text, btn) {
+  if (!text) return;
+  try {
+    await navigator.clipboard.writeText(text);
+    const original = btn.textContent;
+    btn.textContent = '✅ Copied!';
+    setTimeout(() => (btn.textContent = original), 1500);
+  } catch {
+    showError('Could not copy to clipboard.');
+  }
+}
+
+function downloadText(text, filename, mime) {
+  if (!text) return;
+  const blob = new Blob([text], { type: mime || 'text/markdown;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+}
+
+function cardsToText() {
+  return lastCards.map((c, i) => `Q${i + 1}: ${c.question}\nA: ${c.answer}\n`).join('\n') || '';
+}
+function cardsToCsv() {
+  const esc = (s) => `"${String(s || '').replace(/"/g, '""')}"`;
+  return ['Question,Answer', ...lastCards.map((c) => `${esc(c.question)},${esc(c.answer)}`)].join('\n');
+}
+
+/* ---------------- History ---------------- */
+
+function loadHistory() {
+  try {
+    const raw = localStorage.getItem(HISTORY_KEY);
+    return raw ? JSON.parse(raw) : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveHistory(type, input, output, cardsArr) {
+  const history = loadHistory();
+  history.unshift({
+    id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+    type,
+    input: input.length > 120 ? input.slice(0, 120) + '…' : input,
+    output,
+    cards: cardsArr,
+    ts: new Date().toLocaleString(),
+  });
+  const trimmed = history.slice(0, historyMax);
+  try {
+    localStorage.setItem(HISTORY_KEY, JSON.stringify(trimmed));
+  } catch {
+    showError('History is full — oldest entries were dropped.');
+  }
+  renderHistory();
+}
+
+function deleteHistoryItem(id) {
+  const next = loadHistory().filter((h) => h.id !== id);
+  try {
+    localStorage.setItem(HISTORY_KEY, JSON.stringify(next));
+  } catch {
+    /* ignore */
+  }
+  renderHistory();
+}
+
+function renderHistory() {
+  const all = loadHistory();
+  const q = (els.historySearch.value || '').toLowerCase();
+  const items = all.filter(
+    (h) =>
+      (historyFilter === 'all' || h.type === historyFilter) &&
+      (!q || (h.input || '').toLowerCase().includes(q) || (h.output || '').toLowerCase().includes(q))
+  );
+  els.historySection.hidden = all.length === 0;
+  els.historyCount.textContent = String(all.length);
+  els.historyEmpty.hidden = items.length !== 0;
+  els.historyList.innerHTML = '';
+  for (const item of items) {
+    const li = document.createElement('li');
+    li.className = 'history-item';
+    const badge = document.createElement('span');
+    badge.className = `badge ${item.type === 'summary' ? 'badge-summary' : 'badge-cards'}`;
+    badge.textContent = item.type === 'summary' ? 'Summary' : 'Flashcards';
+    const text = document.createElement('span');
+    text.className = 'history-text';
+    text.textContent = item.input;
+    text.title = item.input;
+    const time = document.createElement('span');
+    time.className = 'history-time';
+    time.textContent = item.ts;
+    const del = document.createElement('button');
+    del.type = 'button';
+    del.className = 'history-del';
+    del.textContent = '✕';
+    del.setAttribute('aria-label', 'Delete this history item');
+    del.addEventListener('click', (e) => {
+      e.stopPropagation();
+      deleteHistoryItem(item.id);
+    });
+    li.append(badge, text, time, del);
+    li.addEventListener('click', () => loadFromHistory(item));
+    li.setAttribute('role', 'button');
+    li.tabIndex = 0;
+    li.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        loadFromHistory(item);
+      }
+    });
+    els.historyList.appendChild(li);
+  }
+}
+
+function loadFromHistory(item) {
+  hideError();
+  if (item.type === 'summary') {
+    lastSummary = item.output || '';
+    renderSummary();
+  } else {
+    lastCards = Array.isArray(item.cards) ? item.cards : [];
+    lastRaw = item.output || '';
+    gridMode = false;
+    syncGridBtn();
+    renderCards(lastCards, lastRaw);
+  }
+  els[item.type === 'summary' ? 'summarySection' : 'cardSection'].scrollIntoView({ behavior: 'smooth' });
+}
+
+/* ---------------- Navbar / health / footer ---------------- */
+
+function initNav() {
+  els.navToggle.addEventListener('click', () => {
+    const open = els.navLinks.classList.toggle('open');
+    els.navToggle.setAttribute('aria-expanded', String(open));
+  });
+  els.navLinks.querySelectorAll('a').forEach((a) => {
+    a.addEventListener('click', () => {
+      els.navLinks.classList.remove('open');
+      els.navToggle.setAttribute('aria-expanded', 'false');
+    });
+  });
+  const links = [...els.navLinks.querySelectorAll('.nav-link')];
+  const secs = links.map((a) => document.querySelector(a.getAttribute('href'))).filter(Boolean);
+  const onScroll = () => {
+    let active = null;
+    for (const s of secs) {
+      if (s.getBoundingClientRect().top < 120) active = '#' + s.id;
+    }
+    links.forEach((a) => a.classList.toggle('active', a.getAttribute('href') === active));
+  };
+  window.addEventListener('scroll', onScroll, { passive: true });
+}
+
+async function checkHealth() {
+  els.footVersion.textContent = APP_VERSION;
+  els.footYear.textContent = String(new Date().getFullYear());
+  try {
+    const r = await fetch('/api/health');
+    if (!r.ok) throw new Error('Health check failed');
+    const d = await r.json().catch(() => ({}));
+    const model = d.model || 'gemini';
+    if (d.maxChars) maxChars = Number(d.maxChars) || maxChars;
+    if (d.historyMax) historyMax = Number(d.historyMax) || historyMax;
+    els.statChars.textContent = maxChars.toLocaleString();
+    els.statHistory.textContent = String(historyMax);
+    updateCounts();
+
+    if (d.configured === false) {
+      els.healthDot.classList.add('warn');
+      els.healthText.textContent = 'API key needed';
+      els.healthDot.title = 'Add GEMINI_API_KEY to .env and restart the server';
+    } else {
+      els.healthDot.classList.add('ok');
+      els.healthText.textContent = 'API online';
+      els.healthDot.title = `API online · ${model}`;
+    }
+    els.modelBadge.textContent = `model: ${model}`;
+    els.trustModel.textContent = `${model} · rate-limited + cached.`;
+    els.footModel.textContent = `model: ${model}`;
+    els.statRate.textContent = String(d.rateLimitMax || RATE_LIMIT_DEFAULT);
+  } catch {
+    els.statChars.textContent = maxChars.toLocaleString();
+    els.statHistory.textContent = String(historyMax);
+    els.healthDot.classList.add('down');
+    els.healthText.textContent = 'API offline';
+    els.healthDot.title = 'API unreachable — check connection / deployment';
+    els.modelBadge.textContent = 'model: unavailable';
+    els.statRate.textContent = String(RATE_LIMIT_DEFAULT);
+  }
+}
+
+/* ---------------- Events ---------------- */
+
+els.summarizeBtn.addEventListener('click', () => askAI('summarize'));
+els.flashcardBtn.addEventListener('click', () => askAI('flashcards'));
+if (els.cancelBtn) {
+  els.cancelBtn.addEventListener('click', () => {
+    if (aborter) aborter.abort();
+  });
+}
+
+els.inputText.addEventListener('input', updateCounts);
+['dragover', 'dragenter'].forEach((ev) =>
+  els.inputText.addEventListener(ev, (e) => {
+    e.preventDefault();
+    els.inputText.classList.add('dragover');
+    els.dropHint.hidden = false;
+  })
+);
+['dragleave', 'drop'].forEach((ev) =>
+  els.inputText.addEventListener(ev, (e) => {
+    e.preventDefault();
+    els.inputText.classList.remove('dragover');
+    els.dropHint.hidden = true;
+  })
+);
+els.inputText.addEventListener('drop', (e) => {
+  const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+  if (f) handleFile(f);
+});
+
+els.clearBtn.addEventListener('click', () => {
+  els.inputText.value = '';
+  els.fileStatus.textContent = '';
+  updateCounts();
+  els.inputText.focus();
+});
+
+els.fileBtn.addEventListener('click', () => els.fileInput.click());
+els.fileInput.addEventListener('change', () => {
+  const file = els.fileInput.files && els.fileInput.files[0];
+  if (file) handleFile(file);
+  els.fileInput.value = '';
+});
+
+els.copyBtn.addEventListener('click', () => copyText(lastSummary, els.copyBtn));
+els.downloadBtn.addEventListener('click', () =>
+  downloadText(lastSummary, `study-buddy-summary-${todayStamp()}.md`)
+);
+els.copyCardsBtn.addEventListener('click', () => copyText(cardsToText(), els.copyCardsBtn));
+els.downloadCardsBtn.addEventListener('click', () =>
+  downloadText(cardsToText(), `study-buddy-flashcards-${todayStamp()}.md`)
+);
+els.downloadCsvBtn.addEventListener('click', () =>
+  downloadText(cardsToCsv(), `study-buddy-flashcards-${todayStamp()}.csv`, 'text/csv;charset=utf-8')
+);
+
+els.nextBtn.addEventListener('click', nextCard);
+els.prevBtn.addEventListener('click', prevCard);
+els.shuffleBtn.addEventListener('click', shuffleCards);
+els.gridToggleBtn.addEventListener('click', () => {
+  gridMode = !gridMode;
+  syncGridBtn();
+  renderGrid();
+});
+els.flashcard.addEventListener('click', toggleFlip);
+els.flashcard.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' || e.key === ' ') {
+    e.preventDefault();
+    toggleFlip();
+  }
+  if (e.key === 'ArrowRight') nextCard();
+  if (e.key === 'ArrowLeft') prevCard();
+});
+document.addEventListener('keydown', (e) => {
+  if (els.cardSection.hidden) return;
+  if (e.key === 'ArrowRight' && document.activeElement === document.body) nextCard();
+  if (e.key === 'ArrowLeft' && document.activeElement === document.body) prevCard();
+});
+
+document.querySelectorAll('.filter-btn').forEach((b) =>
+  b.addEventListener('click', () => {
+    document.querySelectorAll('.filter-btn').forEach((x) => x.classList.remove('active'));
+    b.classList.add('active');
+    historyFilter = b.dataset.filter;
+    renderHistory();
+  })
+);
+els.historySearch.addEventListener('input', renderHistory);
+
+els.clearHistoryBtn.addEventListener('click', () => {
+  localStorage.removeItem(HISTORY_KEY);
+  renderHistory();
+});
+
+/* ---------------- Init ---------------- */
+
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('sw.js').catch((err) => {
+      console.warn('Service worker registration failed:', err);
+    });
+  });
+}
+
+initNav();
+updateCounts();
+renderHistory();
+syncGridBtn();
+checkHealth();
