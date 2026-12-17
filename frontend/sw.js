@@ -1,6 +1,6 @@
 'use strict';
 
-const CACHE_NAME = 'study-buddy-v5';
+const CACHE_NAME = 'study-buddy-v6';
 const PRECACHE = [
   '/',
   '/index.html',

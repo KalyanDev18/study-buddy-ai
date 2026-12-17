@@ -75,7 +75,7 @@
                     <span class="muted" id="modelBadge" title="AI model">model: …</span>
                 </div>
                 <label class="visually-hidden" for="inputText">Paste your study material</label>
-                <textarea id="inputText" placeholder="Paste your lecture notes or topic text here… (or drag-drop a .txt / .md / .pdf file onto this box)"
+                <textarea id="inputText" placeholder="Paste your lecture notes or topic text here… (or drag-drop .txt / .md / .pdf files or a folder onto this box)"
                           aria-describedby="charCount wordCount readTime tokenCount"></textarea>
                 <div class="input-meta">
                     <span id="charCount" aria-live="polite">0 / 10,000</span>
@@ -83,10 +83,12 @@
                     <span id="readTime" aria-live="polite">~0 min read</span>
                     <span id="tokenCount" aria-live="polite">~0 tokens</span>
                 </div>
-                <div class="drop-hint" id="dropHint" hidden>Drop file to load it</div>
+                <div class="drop-hint" id="dropHint" hidden>Drop files or folder to load them</div>
                 <div class="file-row">
-                    <input type="file" id="fileInput" accept=".txt,.md,.pdf" hidden>
-                    <button id="fileBtn" type="button" class="ghost-btn">📄 Upload file (.txt, .md, .pdf)</button>
+                    <input type="file" id="fileInput" accept=".txt,.md,.pdf" multiple hidden>
+                    <input type="file" id="folderInput" webkitdirectory directory multiple hidden>
+                    <button id="fileBtn" type="button" class="ghost-btn">📄 Upload files (.txt, .md, .pdf)</button>
+                    <button id="folderBtn" type="button" class="ghost-btn">📁 Upload folder</button>
                     <button id="clearBtn" type="button" class="ghost-btn">🗑 Clear</button>
                     <span id="fileStatus" class="file-status" aria-live="polite"></span>
                 </div>

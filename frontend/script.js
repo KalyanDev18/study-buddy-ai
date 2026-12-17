@@ -23,7 +23,9 @@ const els = {
   tokenCount: $('tokenCount'),
   fileStatus: $('fileStatus'),
   fileInput: $('fileInput'),
+  folderInput: $('folderInput'),
   fileBtn: $('fileBtn'),
+  folderBtn: $('folderBtn'),
   clearBtn: $('clearBtn'),
   dropHint: $('dropHint'),
   summarizeBtn: $('summarizeBtn'),
@@ -209,86 +211,209 @@ function updateCounts() {
   if (els.tokenCount) els.tokenCount.textContent = `~${estTokens(n).toLocaleString()} tokens`;
 }
 
-/* ---------------- File upload ---------------- */
+/* ---------------- File & folder upload ---------------- */
 
-function readTextFile(file, onText) {
-  const reader = new FileReader();
-  reader.onload = () => onText(String(reader.result || ''));
-  reader.onerror = () => showError('Could not read that file. Please try another one.');
-  reader.readAsText(file);
+const SUPPORTED_EXTS = ['.txt', '.md', '.pdf'];
+const SKIP_DIRS = new Set(['.git', 'node_modules', '.venv', 'venv', '__pycache__']);
+const MAX_FILE_BYTES = 5 * 1024 * 1024;
+
+function isSupportedFile(file) {
+  const name = (file && file.name ? file.name : '').toLowerCase();
+  return SUPPORTED_EXTS.some((ext) => name.endsWith(ext));
 }
 
-function extractPdfText(arrayBuffer, onText) {
-  const loadPdf = () => {
-    if (typeof pdfjsLib === 'undefined') {
-      showError('PDF reader could not load. Please try a .txt or .md file instead.');
-      return;
+function readTextFile(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ''));
+    reader.onerror = () => reject(new Error(`Could not read ${file.name}.`));
+    reader.readAsText(file);
+  });
+}
+
+function ensurePdfJs() {
+  if (typeof pdfjsLib !== 'undefined') return Promise.resolve();
+  return new Promise((resolve, reject) => {
+    const script = document.createElement('script');
+    script.src = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
+    script.onload = resolve;
+    script.onerror = () => reject(new Error('PDF reader could not load. Please try .txt or .md files instead.'));
+    document.head.appendChild(script);
+  });
+}
+
+async function extractPdfText(arrayBuffer) {
+  await ensurePdfJs();
+  if (typeof pdfjsLib === 'undefined') {
+    throw new Error('PDF reader could not load. Please try .txt or .md files instead.');
+  }
+  try {
+    if (pdfjsLib.GlobalWorkerOptions && !pdfjsLib.GlobalWorkerOptions.workerSrc) {
+      pdfjsLib.GlobalWorkerOptions.workerSrc =
+        'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
     }
-    try {
-      if (pdfjsLib.GlobalWorkerOptions && !pdfjsLib.GlobalWorkerOptions.workerSrc) {
-        pdfjsLib.GlobalWorkerOptions.workerSrc =
-          'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
-      }
-    } catch {
-      /* ignore */
-    }
-    pdfjsLib
-      .getDocument({ data: arrayBuffer })
-      .promise.then(async (pdf) => {
-        let out = '';
-        const maxPages = Math.min(pdf.numPages, 30);
-        for (let i = 1; i <= maxPages; i += 1) {
-          const page = await pdf.getPage(i);
-          const content = await page.getTextContent();
-          out += content.items.map((it) => it.str || '').join(' ') + '\n';
-          if (out.length > maxChars + 2000) break;
+  } catch {
+    /* ignore */
+  }
+  const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+  let out = '';
+  const maxPages = Math.min(pdf.numPages, 30);
+  for (let i = 1; i <= maxPages; i += 1) {
+    const page = await pdf.getPage(i);
+    const content = await page.getTextContent();
+    out += content.items.map((it) => it.str || '').join(' ') + '\n';
+    if (out.length > maxChars + 2000) break;
+  }
+  return out;
+}
+
+async function readFileContent(file) {
+  if ((file.name || '').toLowerCase().endsWith('.pdf')) {
+    const buf = await file.arrayBuffer();
+    return extractPdfText(buf);
+  }
+  return readTextFile(file);
+}
+
+function readAllDirectoryEntries(reader) {
+  return new Promise((resolve, reject) => {
+    const entries = [];
+    const next = () => {
+      reader.readEntries((batch) => {
+        if (!batch.length) {
+          resolve(entries);
+          return;
         }
-        onText(out);
-      })
-      .catch(() => showError('Could not read that PDF. Please try a .txt or .md file instead.'));
-  };
-  if (typeof pdfjsLib !== 'undefined') {
-    loadPdf();
-    return;
-  }
-  const script = document.createElement('script');
-  script.src = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
-  script.onload = loadPdf;
-  script.onerror = () => showError('PDF reader could not load. Please try a .txt or .md file instead.');
-  document.head.appendChild(script);
+        entries.push(...batch);
+        next();
+      }, reject);
+    };
+    next();
+  });
 }
 
-function handleFile(file) {
-  if (!file) return;
-  const name = (file.name || '').toLowerCase();
-  if (file.size > 5 * 1024 * 1024) {
-    showError('File is larger than 5 MB. Please use a smaller file.');
+async function traverseEntry(entry, prefix = '') {
+  if (!entry) return [];
+  if (entry.isFile) {
+    const file = await new Promise((resolve, reject) => entry.file(resolve, reject));
+    if (prefix) {
+      try {
+        Object.defineProperty(file, '_relativeLabel', { value: `${prefix}${file.name}` });
+      } catch {
+        /* ignore */
+      }
+    }
+    return [file];
+  }
+  if (entry.isDirectory) {
+    if (SKIP_DIRS.has(entry.name)) return [];
+    const children = await readAllDirectoryEntries(entry.createReader());
+    const nested = [];
+    for (const child of children) {
+      nested.push(...(await traverseEntry(child, `${prefix}${entry.name}/`)));
+    }
+    return nested;
+  }
+  return [];
+}
+
+async function collectDroppedFiles(dataTransfer) {
+  const items = dataTransfer && dataTransfer.items ? [...dataTransfer.items] : [];
+  const entries = items
+    .map((it) => (typeof it.webkitGetAsEntry === 'function' ? it.webkitGetAsEntry() : null))
+    .filter(Boolean);
+  if (entries.length) {
+    const out = [];
+    for (const entry of entries) {
+      out.push(...(await traverseEntry(entry)));
+    }
+    return out;
+  }
+  return [...((dataTransfer && dataTransfer.files) || [])];
+}
+
+function fileLabel(file) {
+  return file._relativeLabel || file.webkitRelativePath || file.name || 'file';
+}
+
+async function handleFiles(fileList) {
+  const all = [...(fileList || [])];
+  if (!all.length) return;
+
+  const supported = [];
+  let skippedUnsupported = 0;
+  let skippedTooLarge = 0;
+
+  for (const f of all) {
+    if (!isSupportedFile(f)) {
+      skippedUnsupported += 1;
+      continue;
+    }
+    if (f.size > MAX_FILE_BYTES) {
+      skippedTooLarge += 1;
+      continue;
+    }
+    supported.push(f);
+  }
+
+  if (!supported.length) {
+    if (skippedTooLarge > 0 && skippedUnsupported === 0) {
+      showError('Selected file(s) are larger than 5 MB. Please use smaller files.');
+    } else {
+      showError('No supported .txt, .md, or .pdf files found.');
+    }
     return;
   }
-  const apply = (text) => {
-    if (!text.trim()) {
-      showError('That file appears to be empty.');
+
+  supported.sort((a, b) => fileLabel(a).localeCompare(fileLabel(b)));
+  els.fileStatus.textContent = `Reading ${supported.length} file${supported.length > 1 ? 's' : ''}…`;
+  hideError();
+
+  const sections = [];
+  for (const file of supported) {
+    try {
+      const raw = await readFileContent(file);
+      const trimmed = raw.trim();
+      if (trimmed) {
+        sections.push({ label: fileLabel(file), text: trimmed });
+      }
+    } catch (err) {
+      showError(err && err.message ? err.message : `Could not read ${file.name}.`);
+      els.fileStatus.textContent = '';
       return;
     }
-    if (text.length > maxChars) {
-      showError(
-        `File is too long (${text.length.toLocaleString()} characters). Maximum is ${maxChars.toLocaleString()}.`
-      );
-      return;
-    }
-    els.inputText.value = text;
-    updateCounts();
-    els.fileStatus.textContent = `Loaded: ${file.name} (${text.length.toLocaleString()} chars)`;
-    hideError();
-  };
-  if (name.endsWith('.pdf')) {
-    file
-      .arrayBuffer()
-      .then((buf) => extractPdfText(buf, apply))
-      .catch(() => showError('Could not read that PDF.'));
-  } else {
-    readTextFile(file, apply);
   }
+
+  if (!sections.length) {
+    showError('The selected file(s) appear to be empty.');
+    els.fileStatus.textContent = '';
+    return;
+  }
+
+  const combined =
+    sections.length === 1
+      ? sections[0].text
+      : sections.map((s) => `=== ${s.label} ===\n${s.text}`).join('\n\n');
+
+  if (combined.length > maxChars) {
+    showError(
+      `Combined text is too long (${combined.length.toLocaleString()} characters). Maximum is ${maxChars.toLocaleString()}.`
+    );
+    els.fileStatus.textContent = '';
+    return;
+  }
+
+  els.inputText.value = combined;
+  updateCounts();
+
+  const skippedTotal = skippedUnsupported + skippedTooLarge;
+  const baseLabel =
+    sections.length === 1
+      ? `Loaded: ${sections[0].label}`
+      : `Loaded: ${sections.length} files`;
+  const skipNote = skippedTotal > 0 ? ` · skipped ${skippedTotal}` : '';
+  els.fileStatus.textContent = `${baseLabel} (${combined.length.toLocaleString()} chars)${skipNote}`;
+  hideError();
 }
 
 /* ---------------- API ---------------- */
@@ -687,9 +812,9 @@ els.inputText.addEventListener('input', updateCounts);
     els.dropHint.hidden = true;
   })
 );
-els.inputText.addEventListener('drop', (e) => {
-  const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
-  if (f) handleFile(f);
+els.inputText.addEventListener('drop', async (e) => {
+  const files = await collectDroppedFiles(e.dataTransfer).catch(() => []);
+  if (files.length) handleFiles(files);
 });
 
 els.clearBtn.addEventListener('click', () => {
@@ -701,10 +826,20 @@ els.clearBtn.addEventListener('click', () => {
 
 els.fileBtn.addEventListener('click', () => els.fileInput.click());
 els.fileInput.addEventListener('change', () => {
-  const file = els.fileInput.files && els.fileInput.files[0];
-  if (file) handleFile(file);
+  if (els.fileInput.files && els.fileInput.files.length) {
+    handleFiles(els.fileInput.files);
+  }
   els.fileInput.value = '';
 });
+if (els.folderBtn && els.folderInput) {
+  els.folderBtn.addEventListener('click', () => els.folderInput.click());
+  els.folderInput.addEventListener('change', () => {
+    if (els.folderInput.files && els.folderInput.files.length) {
+      handleFiles(els.folderInput.files);
+    }
+    els.folderInput.value = '';
+  });
+}
 
 els.copyBtn.addEventListener('click', () => copyText(lastSummary, els.copyBtn));
 els.downloadBtn.addEventListener('click', () =>
