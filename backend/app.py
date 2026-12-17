@@ -9,13 +9,15 @@ from dotenv import load_dotenv
 from flask import Flask, jsonify, request, send_from_directory
 from flask_cors import CORS
 
-load_dotenv()
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+PROJECT_ROOT = os.path.abspath(os.path.join(BASE_DIR, ".."))
+FRONTEND_DIR = os.path.join(PROJECT_ROOT, "frontend")
+
+load_dotenv(os.path.join(PROJECT_ROOT, ".env"))
+load_dotenv(os.path.join(BASE_DIR, ".env"))
 
 app = Flask(__name__)
 
-# Project root (parent of api/) — served statically for local dev so that
-# `python api/index.py` serves both frontend and API on a single origin.
-ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 STATIC_FILES = {
     "index.html",
     "style.css",
@@ -312,13 +314,13 @@ def flashcards():
 # ---------------------------------------------------------------------------
 @app.route("/", methods=["GET"])
 def root():
-    return send_from_directory(ROOT, "index.html")
+    return send_from_directory(FRONTEND_DIR, "index.html")
 
 
 @app.route("/<path:filename>", methods=["GET"])
 def static_files(filename):
     if filename in STATIC_FILES:
-        return send_from_directory(ROOT, filename)
+        return send_from_directory(FRONTEND_DIR, filename)
     return jsonify({"error": "Not found."}), 404
 
 

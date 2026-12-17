@@ -2,6 +2,28 @@
 
 An interactive web application to condense long study notes into crisp summaries and generate flip-card flashcards using Google Gemini.
 
+## 📁 Project Structure
+
+```text
+ai-study-buddy/
+├── backend/
+│   ├── app.py              # Flask API + static frontend server
+│   ├── requirements.txt    # Python dependencies
+│   └── tests/
+│       └── test_app.py     # Unit tests
+├── frontend/
+│   ├── index.html          # UI markup
+│   ├── style.css           # Daylight Cobalt & Teal theme
+│   ├── script.js           # Client logic (markdown, flip cards, PDF/TXT upload, history)
+│   ├── manifest.json       # PWA manifest
+│   ├── sw.js               # Service worker
+│   └── icon-*.png          # PWA icons
+├── start.bat               # Windows quick launcher
+├── vercel.json             # Vercel routing
+├── .env.example            # Environment variable template
+└── .gitignore
+```
+
 ## 🚀 Features
 
 - 🧠 **Smart Summarization:** Turns lecture notes or long paragraphs into clean, readable bullet points.
@@ -12,29 +34,16 @@ An interactive web application to condense long study notes into crisp summaries
 - 🔒 **Production Hardening:** Per-IP sliding-window rate limiting, 10,000-character input cap, CORS allowlist, response caching, security headers, and prompt-injection fencing.
 - 📱 **PWA Ready:** Includes `manifest.json`, service worker (`sw.js`), and app icons.
 
-## 🛠️ Tech Stack
-
-- **Frontend:** HTML5, CSS3, Vanilla JavaScript
-- **Backend:** Python Flask (`api/index.py`)
-- **AI Engine:** Google Gemini (`google-genai`, default `gemini-2.5-flash`)
-- **Deployment:** Vercel Serverless (`vercel.json`)
-
 ## ⚙️ Local Setup
 
-### 1. Create a virtual environment
+### 1. Create a virtual environment & install dependencies
 
 ```powershell
 python -m venv .venv
-.venv\Scripts\activate
+.venv\Scripts\pip install -r backend\requirements.txt
 ```
 
-### 2. Install dependencies
-
-```powershell
-pip install -r requirements.txt
-```
-
-### 3. Configure your Gemini API key
+### 2. Configure your Gemini API key
 
 Copy `.env.example` to `.env` and add your free key from [Google AI Studio](https://aistudio.google.com/apikey):
 
@@ -42,20 +51,10 @@ Copy `.env.example` to `.env` and add your free key from [Google AI Studio](http
 GEMINI_API_KEY=your_gemini_api_key_here
 ```
 
-### 4. Run locally
+### 3. Run locally
 
 ```powershell
-python api/index.py
+.venv\Scripts\python.exe backend\app.py
 ```
 
 Open [http://localhost:5000](http://localhost:5000).
-
-## ⚙️ Optional Environment Variables
-
-- `GEMINI_MODEL` — default `gemini-2.5-flash`
-- `MAX_TEXT_CHARS` — default `10000`
-- `RATE_LIMIT_MAX` — requests per IP per window (default `20`)
-- `RATE_LIMIT_WINDOW` — rate-limit window in seconds (default `60`)
-- `RESULT_CACHE_SIZE` — in-memory LRU cache entries (default `50`)
-- `ALLOWED_ORIGINS` — comma-separated CORS origins
-- `PORT` — server port (default `5000`)
