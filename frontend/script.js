@@ -211,24 +211,146 @@ function updateCounts() {
   if (els.tokenCount) els.tokenCount.textContent = `~${estTokens(n).toLocaleString()} tokens`;
 }
 
-/* ---------------- File & folder upload ---------------- */
+/* ---------------- File & folder upload (All formats) ---------------- */
 
-const SUPPORTED_EXTS = ['.txt', '.md', '.pdf'];
-const SKIP_DIRS = new Set(['.git', 'node_modules', '.venv', 'venv', '__pycache__']);
+const BINARY_EXTS = new Set([
+  '.png', '.jpg', '.jpeg', '.gif', '.webp', '.bmp', '.ico', '.svgz',
+  '.mp3', '.wav', '.ogg', '.flac', '.mp4', '.mkv', '.avi', '.mov', '.webm',
+  '.zip', '.rar', '.7z', '.tar', '.gz', '.exe', '.dll', '.so', '.bin',
+  '.woff', '.woff2', '.ttf', '.otf', '.eot', '.pyc', '.class', '.o', '.db', '.sqlite',
+]);
+const OFFICE_XML_EXTS = new Set(['.docx', '.pptx', '.odt']);
+const SKIP_DIRS = new Set(['.git', 'node_modules', '.venv', 'venv', '__pycache__', 'dist', 'build']);
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
 
-function isSupportedFile(file) {
-  const name = (file && file.name ? file.name : '').toLowerCase();
-  return SUPPORTED_EXTS.some((ext) => name.endsWith(ext));
+function getExt(name) {
+  const lower = (name || '').toLowerCase();
+  const idx = lower.lastIndexOf('.');
+  return idx > 0 ? lower.slice(idx) : '';
+}
+
+function isBinaryExt(file) {
+  return BINARY_EXTS.has(getExt(file && file.name));
+}
+
+function looksBinaryText(text) {
+  const sample = text.slice(0, 2000);
+  if (!sample) return false;
+  let bad = 0;
+  for (let i = 0; i < sample.length; i += 1) {
+    const code = sample.charCodeAt(i);
+    if (code === 0 || (code < 32 && code !== 9 && code !== 10 && code !== 13)) {
+      bad += 1;
+    }
+  }
+  return bad / sample.length > 0.05;
 }
 
 function readTextFile(file) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result || ''));
+    reader.onload = () => {
+      const text = String(reader.result || '');
+      if (looksBinaryText(text)) {
+        resolve('');
+        return;
+      }
+      resolve(text);
+    };
     reader.onerror = () => reject(new Error(`Could not read ${file.name}.`));
     reader.readAsText(file);
   });
+}
+
+async function inflateRawBytes(bytes) {
+  if (typeof DecompressionStream === 'undefined') {
+    throw new Error('This browser cannot unpack Office documents directly.');
+  }
+  const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+  const ab = await new Response(stream).arrayBuffer();
+  return new Uint8Array(ab);
+}
+
+function parseZipEntries(arrayBuffer) {
+  const bytes = new Uint8Array(arrayBuffer);
+  const view = new DataView(arrayBuffer);
+  const minStart = Math.max(0, bytes.length - 65557);
+  let eocd = -1;
+  for (let i = bytes.length - 22; i >= minStart; i -= 1) {
+    if (view.getUint32(i, true) === 0x06054b50) {
+      eocd = i;
+      break;
+    }
+  }
+  if (eocd === -1) throw new Error('Invalid Office archive.');
+  const total = view.getUint16(eocd + 10, true);
+  let pos = view.getUint32(eocd + 16, true);
+  const decoder = new TextDecoder();
+  const entries = [];
+
+  for (let n = 0; n < total && pos + 46 <= bytes.length; n += 1) {
+    if (view.getUint32(pos, true) !== 0x02014b50) break;
+    const method = view.getUint16(pos + 10, true);
+    const compSize = view.getUint32(pos + 20, true);
+    const nameLen = view.getUint16(pos + 28, true);
+    const extraLen = view.getUint16(pos + 30, true);
+    const commentLen = view.getUint16(pos + 32, true);
+    const localOffset = view.getUint32(pos + 42, true);
+    const name = decoder.decode(bytes.subarray(pos + 46, pos + 46 + nameLen));
+    entries.push({ name, method, compSize, localOffset });
+    pos += 46 + nameLen + extraLen + commentLen;
+  }
+  return { bytes, view, entries };
+}
+
+async function readZipEntryText(zip, entry) {
+  const { bytes, view } = zip;
+  const off = entry.localOffset;
+  if (off + 30 > bytes.length || view.getUint32(off, true) !== 0x04034b50) return '';
+  const nameLen = view.getUint16(off + 26, true);
+  const extraLen = view.getUint16(off + 28, true);
+  const start = off + 30 + nameLen + extraLen;
+  const slice = bytes.subarray(start, start + entry.compSize);
+  const raw = entry.method === 0 ? slice : entry.method === 8 ? await inflateRawBytes(slice) : new Uint8Array();
+  return new TextDecoder().decode(raw);
+}
+
+function xmlToParagraphText(xmlStr) {
+  const doc = new DOMParser().parseFromString(xmlStr, 'application/xml');
+  const lines = [];
+  const paragraphs = doc.getElementsByTagNameNS('*', 'p');
+  if (paragraphs.length) {
+    for (const p of paragraphs) {
+      const t = (p.textContent || '').replace(/\s+/g, ' ').trim();
+      if (t) lines.push(t);
+    }
+  } else {
+    const t = (doc.documentElement ? doc.documentElement.textContent : '') || '';
+    if (t.trim()) lines.push(t.replace(/\s+/g, ' ').trim());
+  }
+  return lines.join('\n');
+}
+
+async function extractOfficeText(file) {
+  const ext = getExt(file.name);
+  const zip = parseZipEntries(await file.arrayBuffer());
+  let targets = [];
+  if (ext === '.docx') {
+    targets = zip.entries.filter((e) => e.name === 'word/document.xml');
+  } else if (ext === '.pptx') {
+    targets = zip.entries
+      .filter((e) => /^ppt\/slides\/slide\d+\.xml$/i.test(e.name))
+      .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+  } else if (ext === '.odt') {
+    targets = zip.entries.filter((e) => e.name === 'content.xml');
+  }
+  const parts = [];
+  for (const entry of targets) {
+    const xml = await readZipEntryText(zip, entry);
+    const txt = xmlToParagraphText(xml);
+    if (txt) parts.push(txt);
+  }
+  return parts.join('\n\n');
 }
 
 function ensurePdfJs() {
@@ -237,7 +359,7 @@ function ensurePdfJs() {
     const script = document.createElement('script');
     script.src = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
     script.onload = resolve;
-    script.onerror = () => reject(new Error('PDF reader could not load. Please try .txt or .md files instead.'));
+    script.onerror = () => reject(new Error('PDF reader could not load.'));
     document.head.appendChild(script);
   });
 }
@@ -245,7 +367,7 @@ function ensurePdfJs() {
 async function extractPdfText(arrayBuffer) {
   await ensurePdfJs();
   if (typeof pdfjsLib === 'undefined') {
-    throw new Error('PDF reader could not load. Please try .txt or .md files instead.');
+    throw new Error('PDF reader could not load.');
   }
   try {
     if (pdfjsLib.GlobalWorkerOptions && !pdfjsLib.GlobalWorkerOptions.workerSrc) {
@@ -268,9 +390,12 @@ async function extractPdfText(arrayBuffer) {
 }
 
 async function readFileContent(file) {
-  if ((file.name || '').toLowerCase().endsWith('.pdf')) {
-    const buf = await file.arrayBuffer();
-    return extractPdfText(buf);
+  const ext = getExt(file.name);
+  if (ext === '.pdf') {
+    return extractPdfText(await file.arrayBuffer());
+  }
+  if (OFFICE_XML_EXTS.has(ext)) {
+    return extractOfficeText(file);
   }
   return readTextFile(file);
 }
@@ -340,42 +465,44 @@ async function handleFiles(fileList) {
   const all = [...(fileList || [])];
   if (!all.length) return;
 
-  const supported = [];
-  let skippedUnsupported = 0;
+  const candidates = [];
+  let skippedBinary = 0;
   let skippedTooLarge = 0;
 
   for (const f of all) {
-    if (!isSupportedFile(f)) {
-      skippedUnsupported += 1;
+    if (isBinaryExt(f)) {
+      skippedBinary += 1;
       continue;
     }
     if (f.size > MAX_FILE_BYTES) {
       skippedTooLarge += 1;
       continue;
     }
-    supported.push(f);
+    candidates.push(f);
   }
 
-  if (!supported.length) {
-    if (skippedTooLarge > 0 && skippedUnsupported === 0) {
+  if (!candidates.length) {
+    if (skippedTooLarge > 0 && skippedBinary === 0) {
       showError('Selected file(s) are larger than 5 MB. Please use smaller files.');
     } else {
-      showError('No supported .txt, .md, or .pdf files found.');
+      showError('No readable text, PDF, or document files found.');
     }
     return;
   }
 
-  supported.sort((a, b) => fileLabel(a).localeCompare(fileLabel(b)));
-  els.fileStatus.textContent = `Reading ${supported.length} file${supported.length > 1 ? 's' : ''}…`;
+  candidates.sort((a, b) => fileLabel(a).localeCompare(fileLabel(b)));
+  els.fileStatus.textContent = `Reading ${candidates.length} file${candidates.length > 1 ? 's' : ''}…`;
   hideError();
 
   const sections = [];
-  for (const file of supported) {
+  for (const file of candidates) {
     try {
       const raw = await readFileContent(file);
       const trimmed = raw.trim();
       if (trimmed) {
         sections.push({ label: fileLabel(file), text: trimmed });
+      } else {
+        skippedBinary += 1;
       }
     } catch (err) {
       showError(err && err.message ? err.message : `Could not read ${file.name}.`);
@@ -385,7 +512,7 @@ async function handleFiles(fileList) {
   }
 
   if (!sections.length) {
-    showError('The selected file(s) appear to be empty.');
+    showError('Could not extract readable text from the selected file(s).');
     els.fileStatus.textContent = '';
     return;
   }
@@ -406,7 +533,7 @@ async function handleFiles(fileList) {
   els.inputText.value = combined;
   updateCounts();
 
-  const skippedTotal = skippedUnsupported + skippedTooLarge;
+  const skippedTotal = skippedBinary + skippedTooLarge;
   const baseLabel =
     sections.length === 1
       ? `Loaded: ${sections[0].label}`
