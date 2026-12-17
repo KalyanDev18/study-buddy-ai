@@ -5,6 +5,13 @@ const HISTORY_KEY = 'studyBuddyHistory';
 let historyMax = 20;
 const RATE_LIMIT_DEFAULT = 20;
 const APP_VERSION = 'v2.0';
+const RENDER_BACKEND_URL = 'https://study-buddy-ai-jpoc.onrender.com';
+const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1']);
+const API_BASE =
+  LOCAL_HOSTS.has(window.location.hostname) ||
+  window.location.origin === RENDER_BACKEND_URL
+    ? ''
+    : RENDER_BACKEND_URL;
 
 const $ = (id) => document.getElementById(id);
 
@@ -304,7 +311,7 @@ async function askAI(mode) {
   aborter = new AbortController();
   setStatus(mode === 'summarize' ? 'Summarizing…' : 'Building flashcards…', true);
   try {
-    const response = await fetch(`/api/${mode}`, {
+    const response = await fetch(`${API_BASE}/api/${mode}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ text }),
@@ -621,7 +628,7 @@ async function checkHealth() {
   els.footVersion.textContent = APP_VERSION;
   els.footYear.textContent = String(new Date().getFullYear());
   try {
-    const r = await fetch('/api/health');
+    const r = await fetch(`${API_BASE}/api/health`);
     if (!r.ok) throw new Error('Health check failed');
     const d = await r.json().catch(() => ({}));
     const model = d.model || 'gemini';

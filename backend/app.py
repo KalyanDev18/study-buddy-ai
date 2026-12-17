@@ -37,6 +37,8 @@ ALLOWED_ORIGINS = [
 ] or [
     "http://localhost:5000",
     "http://127.0.0.1:5000",
+    "https://study-buddy-ai-jpoc.onrender.com",
+    re.compile(r"^https://study-buddy-ai(?:-[a-z0-9-]+)?\.vercel\.app$"),
 ]
 CORS(app, origins=ALLOWED_ORIGINS)
 

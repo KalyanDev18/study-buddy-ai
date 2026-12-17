@@ -26,6 +26,11 @@ class StudyBuddyTests(unittest.TestCase):
         self.assertIn("configured", data)
         self.assertEqual(data["maxChars"], app_module.MAX_TEXT_CHARS)
 
+    def test_vercel_cors_header(self):
+        with self.client.get("/api/health", headers={"Origin": "https://study-buddy-ai.vercel.app"}) as resp:
+            self.assertEqual(resp.status_code, 200)
+            self.assertEqual(resp.headers.get("Access-Control-Allow-Origin"), "https://study-buddy-ai.vercel.app")
+
     def test_static_routes(self):
         for path in ("/", "/style.css", "/script.js", "/manifest.json", "/sw.js", "/icon-192.png"):
             with self.client.get(path) as resp:

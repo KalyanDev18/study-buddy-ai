@@ -58,3 +58,15 @@ GEMINI_API_KEY=your_gemini_api_key_here
 ```
 
 Open [http://localhost:5000](http://localhost:5000).
+
+## ☁️ Deployment (Backend on Render + Frontend on Vercel)
+
+1. **Backend (Render):**
+   - Language: **Python 3**
+   - Build Command: `pip install -r backend/requirements.txt`
+   - Start Command: `python backend/app.py`
+   - Env Var: `GEMINI_API_KEY`
+2. **Frontend (Vercel):**
+   - Import the repo on [vercel.com](https://vercel.com)
+   - Set **Root Directory** to `frontend` and **Framework Preset** to `Other`
+   - Deploy (`frontend/script.js` automatically points `/api/*` requests to your Render backend URL).
