@@ -70,7 +70,6 @@ const els = {
   clearHistoryBtn: $('clearHistoryBtn'),
   navToggle: $('navToggle'),
   navLinks: $('navLinks'),
-  navDownloadBtn: $('navDownloadBtn'),
   themeToggle: $('themeToggle'),
   healthDot: $('healthDot'),
   healthText: $('healthText'),
@@ -751,9 +750,7 @@ function syncGridBtn() {
 function flashBtnFeedback(btn, label) {
   if (!btn) return;
   const original = btn.innerHTML;
-  const hasNavText = Boolean(btn.querySelector('.nav-dl-text'));
-  const spanCls = hasNavText ? ' class="nav-dl-text"' : '';
-  btn.innerHTML = `${ICON_CHECK}<span${spanCls}>${label}</span>`;
+  btn.innerHTML = `${ICON_CHECK}<span>${label}</span>`;
   setTimeout(() => (btn.innerHTML = original), 1600);
 }
 
@@ -1069,30 +1066,6 @@ els.fileInput.addEventListener('change', () => {
   }
   els.fileInput.value = '';
 });
-
-if (els.navDownloadBtn) {
-  els.navDownloadBtn.addEventListener('click', () => {
-    if (lastResultType === 'flashcards' && lastCards.length) {
-      downloadText(cardsToText(), `study-buddy-flashcards-${todayStamp()}.md`, null, els.navDownloadBtn);
-      return;
-    }
-    if (lastSummary) {
-      downloadText(lastSummary, `study-buddy-summary-${todayStamp()}.md`, null, els.navDownloadBtn);
-      return;
-    }
-    if (lastCards.length) {
-      downloadText(cardsToText(), `study-buddy-flashcards-${todayStamp()}.md`, null, els.navDownloadBtn);
-      return;
-    }
-    const notes = els.inputText.value.trim();
-    if (notes) {
-      downloadText(notes, `study-buddy-notes-${todayStamp()}.txt`, 'text/plain;charset=utf-8', els.navDownloadBtn);
-      return;
-    }
-    showError('Enter notes or generate a summary/flashcards first to download.');
-    els.errorBox.scrollIntoView({ behavior: 'smooth', block: 'center' });
-  });
-}
 
 els.copyBtn.addEventListener('click', () => copyText(lastSummary, els.copyBtn));
 els.downloadBtn.addEventListener('click', () =>
