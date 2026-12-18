@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <meta name="description" content="AI Study Buddy - Paste notes or upload files, get bullet summaries and flip-card flashcards via Google Gemini.">
+    <meta name="description" content="AI Study Buddy - Paste notes or upload files, get crisp bullet summaries and interactive flip-card flashcards.">
     <meta property="og:title" content="AI Study Buddy - Summarize &amp; Flashcards">
     <meta property="og:description" content="Paste notes, upload files in any format, get summaries and flashcards.">
     <meta property="og:type" content="website">
@@ -17,7 +17,7 @@
     <link rel="icon" href="logo.svg" type="image/svg+xml">
     <link rel="alternate icon" href="icon-192.png" type="image/png">
     <link rel="apple-touch-icon" href="icon-192.png">
-    <link rel="stylesheet" href="style.css?v=13">
+    <link rel="stylesheet" href="style.css?v=14">
 </head>
 <body>
     <a class="skip-link" href="#studio">Skip to studio</a>
@@ -105,7 +105,7 @@
             <section class="input-section card" aria-label="Study material input">
                 <div class="card-head">
                     <h2>Studio input</h2>
-                    <span class="muted" id="modelBadge" title="AI model">model: …</span>
+                    <span class="muted" id="modelBadge" title="AI Engine">Smart AI Engine</span>
                 </div>
                 <label class="visually-hidden" for="inputText">Paste your study material</label>
                 <textarea id="inputText" placeholder="Paste your lecture notes or topic text here… (or drag-drop any files onto this box)"
@@ -279,9 +279,9 @@
             <div class="trust-card">
                 <strong class="trust-title">
                     <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><line x1="9" y1="1" x2="9" y2="4"/><line x1="15" y1="1" x2="15" y2="4"/><line x1="9" y1="20" x2="9" y2="23"/><line x1="15" y1="20" x2="15" y2="23"/><line x1="20" y1="9" x2="23" y2="9"/><line x1="20" y1="14" x2="23" y2="14"/><line x1="1" y1="9" x2="4" y2="9"/><line x1="1" y1="14" x2="4" y2="14"/></svg>
-                    <span>Gemini powered</span>
+                    <span>Smart AI Engine</span>
                 </strong>
-                <span id="trustModel">Model loads from /api/health…</span>
+                <span id="trustModel">Fast AI summaries · rate-limited + cached.</span>
             </div>
         </section>
     </div>
@@ -293,10 +293,10 @@
                 <svg class="ui-icon heart-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>
                 by <strong>Kalyan Dev</strong>
             </p>
-            <p class="footer-meta">Powered by Google Gemini · <span id="footModel">model: …</span> · <span id="footVersion">v1</span> · <span id="footYear">2026</span></p>
+            <p class="footer-meta">AI Study Buddy · Smart Notes &amp; Flashcards · <span id="footVersion">v2.0</span> · &copy; <span id="footYear">2026</span></p>
         </div>
     </footer>
 
-    <script src="script.js?v=13"></script>
+    <script src="script.js?v=14"></script>
 </body>
 </html>

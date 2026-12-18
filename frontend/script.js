@@ -79,7 +79,6 @@ const els = {
   statRate: $('statRate'),
   statHistory: $('statHistory'),
   trustModel: $('trustModel'),
-  footModel: $('footModel'),
   footVersion: $('footVersion'),
   footYear: $('footYear'),
 };
@@ -749,29 +748,76 @@ function syncGridBtn() {
 
 /* ---------------- Copy / Download ---------------- */
 
+function flashBtnFeedback(btn, label) {
+  if (!btn) return;
+  const original = btn.innerHTML;
+  const hasNavText = Boolean(btn.querySelector('.nav-dl-text'));
+  const spanCls = hasNavText ? ' class="nav-dl-text"' : '';
+  btn.innerHTML = `${ICON_CHECK}<span${spanCls}>${label}</span>`;
+  setTimeout(() => (btn.innerHTML = original), 1600);
+}
+
 async function copyText(text, btn) {
   if (!text) return;
   try {
     await navigator.clipboard.writeText(text);
-    const original = btn.innerHTML;
-    btn.innerHTML = `${ICON_CHECK}<span>Copied</span>`;
-    setTimeout(() => (btn.innerHTML = original), 1500);
+    flashBtnFeedback(btn, 'Copied');
   } catch {
     showError('Could not copy to clipboard.');
   }
 }
 
-function downloadText(text, filename, mime) {
+async function downloadText(text, filename, mime, btn) {
   if (!text) return;
-  const blob = new Blob([text], { type: mime || 'text/markdown;charset=utf-8' });
-  const url = URL.createObjectURL(blob);
+  const isCsv = filename.toLowerCase().endsWith('.csv');
+  const payload = isCsv && !text.startsWith('\uFEFF') ? '\uFEFF' + text : text;
+  const shareMime = mime || (isCsv ? 'text/csv;charset=utf-8' : 'text/plain;charset=utf-8');
+  const ua = navigator.userAgent || '';
+  const isInAppWebView = /\bwv\b|FBAN|FBAV|Instagram|WhatsApp|Telegram|Line|MicroMessenger/i.test(ua);
+  const isIOS = /iP(ad|hone|od)/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
+  if (isInAppWebView && navigator.share && typeof File === 'function') {
+    try {
+      const file = new File([payload], filename, { type: shareMime.split(';')[0] });
+      if (!navigator.canShare || navigator.canShare({ files: [file] })) {
+        await navigator.share({ files: [file], title: filename });
+        flashBtnFeedback(btn, 'Saved');
+        return;
+      }
+    } catch (err) {
+      if (err && err.name === 'AbortError') return;
+    }
+  }
+
+  // application/octet-stream ensures Android Chrome & iOS Safari download the file instead of opening it inline
+  const downloadBlob = new Blob([payload], { type: 'application/octet-stream' });
+  const url = URL.createObjectURL(downloadBlob);
   const a = document.createElement('a');
   a.href = url;
   a.download = filename;
+  a.rel = 'noopener';
+  a.style.display = 'none';
   document.body.appendChild(a);
   a.click();
-  a.remove();
-  URL.revokeObjectURL(url);
+
+  if (!('download' in a) || isInAppWebView) {
+    setTimeout(() => {
+      try {
+        if (isIOS || isInAppWebView) {
+          const dataUrl = `data:${shareMime},${encodeURIComponent(payload)}`;
+          window.open(dataUrl, '_blank', 'noopener');
+        }
+      } catch {}
+    }, 150);
+  }
+
+  // Keep Blob URL alive long enough for mobile download managers to finish reading
+  setTimeout(() => {
+    a.remove();
+    URL.revokeObjectURL(url);
+  }, 60000);
+
+  flashBtnFeedback(btn, 'Saved');
 }
 
 function cardsToText() {
@@ -952,13 +998,6 @@ async function checkHealth() {
     const r = await fetch(`${API_BASE}/api/health`);
     if (!r.ok) throw new Error('Health check failed');
     const d = await r.json().catch(() => ({}));
-    const model = d.model || 'gemini';
-    if (d.maxChars) maxChars = Number(d.maxChars) || maxChars;
-    if (d.historyMax) historyMax = Number(d.historyMax) || historyMax;
-    els.statChars.textContent = maxChars.toLocaleString();
-    els.statHistory.textContent = String(historyMax);
-    updateCounts();
-
     if (d.configured === false) {
       els.healthDot.classList.add('warn');
       els.healthText.textContent = 'API key needed';
@@ -966,11 +1005,14 @@ async function checkHealth() {
     } else {
       els.healthDot.classList.add('ok');
       els.healthText.textContent = 'API online';
-      els.healthDot.title = `API online · ${model}`;
+      els.healthDot.title = 'API online · Ready';
     }
-    els.modelBadge.textContent = `model: ${model}`;
-    els.trustModel.textContent = `${model} · rate-limited + cached.`;
-    els.footModel.textContent = `model: ${model}`;
+    if (els.modelBadge) {
+      els.modelBadge.textContent = d.configured === false ? 'Engine: setup needed' : 'Smart AI Engine';
+    }
+    if (els.trustModel) {
+      els.trustModel.textContent = 'Fast inference · rate-limited + cached.';
+    }
     els.statRate.textContent = String(d.rateLimitMax || RATE_LIMIT_DEFAULT);
   } catch {
     els.statChars.textContent = maxChars.toLocaleString();
@@ -978,7 +1020,7 @@ async function checkHealth() {
     els.healthDot.classList.add('down');
     els.healthText.textContent = 'API offline';
     els.healthDot.title = 'API unreachable — check connection / deployment';
-    els.modelBadge.textContent = 'model: unavailable';
+    if (els.modelBadge) els.modelBadge.textContent = 'Engine: offline';
     els.statRate.textContent = String(RATE_LIMIT_DEFAULT);
   }
 }
@@ -1031,35 +1073,34 @@ els.fileInput.addEventListener('change', () => {
 if (els.navDownloadBtn) {
   els.navDownloadBtn.addEventListener('click', () => {
     if (lastResultType === 'flashcards' && lastCards.length) {
-      downloadText(cardsToText(), `study-buddy-flashcards-${todayStamp()}.md`);
+      downloadText(cardsToText(), `study-buddy-flashcards-${todayStamp()}.md`, null, els.navDownloadBtn);
       return;
     }
     if (lastSummary) {
-      downloadText(lastSummary, `study-buddy-summary-${todayStamp()}.md`);
+      downloadText(lastSummary, `study-buddy-summary-${todayStamp()}.md`, null, els.navDownloadBtn);
       return;
     }
     if (lastCards.length) {
-      downloadText(cardsToText(), `study-buddy-flashcards-${todayStamp()}.md`);
+      downloadText(cardsToText(), `study-buddy-flashcards-${todayStamp()}.md`, null, els.navDownloadBtn);
       return;
     }
     const notes = els.inputText.value.trim();
     if (notes) {
-      downloadText(notes, `study-buddy-notes-${todayStamp()}.txt`, 'text/plain;charset=utf-8');
+      downloadText(notes, `study-buddy-notes-${todayStamp()}.txt`, 'text/plain;charset=utf-8', els.navDownloadBtn);
       return;
     }
     showError('Enter notes or generate a summary/flashcards first to download.');
-    els.inputText.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    els.inputText.focus();
+    els.errorBox.scrollIntoView({ behavior: 'smooth', block: 'center' });
   });
 }
 
 els.copyBtn.addEventListener('click', () => copyText(lastSummary, els.copyBtn));
 els.downloadBtn.addEventListener('click', () =>
-  downloadText(lastSummary, `study-buddy-summary-${todayStamp()}.md`)
+  downloadText(lastSummary, `study-buddy-summary-${todayStamp()}.md`, null, els.downloadBtn)
 );
 if (els.downloadTxtBtn) {
   els.downloadTxtBtn.addEventListener('click', () =>
-    downloadText(lastSummary, `study-buddy-summary-${todayStamp()}.txt`, 'text/plain;charset=utf-8')
+    downloadText(lastSummary, `study-buddy-summary-${todayStamp()}.txt`, 'text/plain;charset=utf-8', els.downloadTxtBtn)
   );
 }
 if (els.printSummaryBtn) {
@@ -1067,15 +1108,15 @@ if (els.printSummaryBtn) {
 }
 els.copyCardsBtn.addEventListener('click', () => copyText(cardsToText(), els.copyCardsBtn));
 els.downloadCardsBtn.addEventListener('click', () =>
-  downloadText(cardsToText(), `study-buddy-flashcards-${todayStamp()}.md`)
+  downloadText(cardsToText(), `study-buddy-flashcards-${todayStamp()}.md`, null, els.downloadCardsBtn)
 );
 if (els.downloadCardsTxtBtn) {
   els.downloadCardsTxtBtn.addEventListener('click', () =>
-    downloadText(cardsToText(), `study-buddy-flashcards-${todayStamp()}.txt`, 'text/plain;charset=utf-8')
+    downloadText(cardsToText(), `study-buddy-flashcards-${todayStamp()}.txt`, 'text/plain;charset=utf-8', els.downloadCardsTxtBtn)
   );
 }
 els.downloadCsvBtn.addEventListener('click', () =>
-  downloadText(cardsToCsv(), `study-buddy-flashcards-${todayStamp()}.csv`, 'text/csv;charset=utf-8')
+  downloadText(cardsToCsv(), `study-buddy-flashcards-${todayStamp()}.csv`, 'text/csv;charset=utf-8', els.downloadCsvBtn)
 );
 
 els.nextBtn.addEventListener('click', nextCard);
